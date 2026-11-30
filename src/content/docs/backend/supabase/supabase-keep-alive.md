@@ -1,133 +1,73 @@
 ---
 categories: [BaaS]
 title: Supabase 무료 플랜 자동 정지 방지
-description: Supabase Free 플랜 7일 비활성 자동 정지를 GitHub Actions cron으로 막는 방법. RPC 호출 + health check 폴백 구조로 안정적인 keep-alive를 구현합니다.
+description: Supabase 무료 프로젝트가 일시 정지되는 조건과 GitHub Actions로 데이터베이스 요청을 예약하는 방법을 설명합니다.
 created: 2026-05-05
 tags: [Supabase|teal, GitHub Actions|orange, DevOps|teal]
 platform: Supabase
 readingTime: 5
 ---
 
-# Supabase 무료 플랜 자동 정지 방지
+Supabase 무료 프로젝트는 최근 7일간 데이터베이스 활동이 적으면 일시 정지될 수 있습니다. 가끔 열어 보는 데모라면 필요할 때 대시보드에서 다시 켜면 됩니다. 실행 상태를 주기적으로 확인하고 싶다면 GitHub Actions로 데이터베이스에 요청을 보낼 수 있습니다. 이 방법이 자동 정지를 막는다고 보장하지는 않습니다.
 
-며칠 뒤 돌아와보니 DB가 멈춰 있다. 이유도 알고,
-해결법도 간단하다. RPC + health 폴백 구조로 완전히 막아보자.
+## 데이터베이스 확인 함수 만들기
 
----
-
-## 🧠 왜 이런 일이 생기냐
-Supabase Free 플랜은 **7일간 요청이 없으면 자동으로 프로젝트를 일시 정지**시킨다. 결과는 간단하다.
-
-> ❌ **Database is paused** — API 전부 실패, DB 연결 불가, 수동 Resume 필요
-
-해결 방법은 하나다. **주기적으로 요청을 보내면 된다.**
-그 방법을 GitHub Actions로 자동화하자.
-
----
-
-## 🔧 Supabase SQL
-SQL Editor에서 한 번만 실행한다.
-이 함수가 실제 DB를 "살아있음"으로 인식시키는 핵심이다.
+Supabase 대시보드의 **SQL Editor**에서 다음 SQL을 실행합니다. `ping()`은 데이터를 읽거나 수정하지 않고 `pong`만 반환합니다. 로그인 없이 공개 키로 호출할 수 있도록 `anon` 역할에 실행 권한을 주며, 함수 소유자의 권한으로 실행하지 않습니다.
 
 ```sql
-CREATE OR REPLACE FUNCTION ping()
-RETURNS TEXT AS $$
-BEGIN
-  RETURN 'pong';
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+create or replace function public.ping()
+returns text
+language sql
+security invoker
+as $$
+  select 'pong'::text;
+$$;
+
+revoke execute on function public.ping() from public, anon, authenticated;
+grant execute on function public.ping() to anon;
 ```
 
----
+프로젝트에서 Data API가 켜져 있고 `public` 스키마가 API에 노출되어 있어야 합니다.
 
-## 🔐 GitHub Secrets 등록
-리포지토리 **Settings → Secrets → Actions** 에서 두 개를 등록한다.
+## GitHub Actions에서 매일 호출하기
 
-| 이름 | 값 |
-|---|---|
-| `SUPABASE_URL` | `https://xxxx.supabase.co` |
-| `SUPABASE_ANON_KEY` | `eyJhbGciOi…` |
+GitHub 저장소의 **Settings → Secrets and variables → Actions**에서 저장소 시크릿 두 개를 등록합니다.
 
-> ⚠️ **흔한 실수:** 로그에 `-H "apikey: "` 처럼 값이 비어있으면
-> Secrets가 아직 등록되지 않은 것이다. 먼저 확인하자.
+- `SUPABASE_URL`: Supabase 프로젝트 URL
+- `SUPABASE_PUBLISHABLE_KEY`: Supabase 공개 키. `secret`이나 `service_role` 키는 사용하지 않습니다.
 
----
-
-## ✅ GitHub Actions 워크플로우
-
-RPC를 먼저 시도하고, 실패하면 인증이 필요 없는
-health 엔드포인트로 폴백하는 구조다.
+기본 브랜치에 `.github/workflows/supabase-keep-alive.yml`을 추가합니다. 이 예제는 매일 한국 시간 오전 9시 17분에 함수를 호출하며, API 요청이 실패하면 워크플로도 실패로 표시합니다.
 
 ```yaml
-name: Supabase Keep Alive
+name: Supabase DB ping
+
 on:
   schedule:
-    - cron: '0 0 */5 * *'   # 5일마다 실행
-  workflow_dispatch:         # 수동 트리거도 허용
+    - cron: '17 0 * * *'
+  workflow_dispatch:
+
+permissions: {}
 
 jobs:
-  keep-alive:
+  ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Keep Alive (RPC → fallback health)
+      - name: Call Supabase ping
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          # 1단계: RPC ping (실제 DB 호출)
-          RPC_STATUS=$(curl -o /dev/null -s -w "%{http_code}" \
-            -X POST "${{ secrets.SUPABASE_URL }}/rest/v1/rpc/ping" \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Content-Type: application/json")
-
-          if [ "$RPC_STATUS" -ge 200 ] && [ "$RPC_STATUS" -lt 400 ]; then
-            echo "✅ RPC keep-alive 성공 ($RPC_STATUS)"
-            exit 0
-          fi
-
-          # 2단계: health 폴백 (인증 불필요)
-          HEALTH_STATUS=$(curl -o /dev/null -s -w "%{http_code}" \
-            "${{ secrets.SUPABASE_URL }}/auth/v1/health")
-
-          if [ "$HEALTH_STATUS" -ge 200 ] && [ "$HEALTH_STATUS" -lt 400 ]; then
-            echo "✅ Health check 성공 ($HEALTH_STATUS)"
-            exit 0
-          fi
-
-          echo "❌ RPC, Health 모두 실패"
-          exit 1
+          curl --fail --silent --show-error --max-time 30 \
+            --request POST "${SUPABASE_URL%/}/rest/v1/rpc/ping" \
+            --header "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+            --header 'Content-Type: application/json' \
+            --data '{}'
 ```
 
----
+GitHub의 **Actions** 탭에서 **Run workflow**로 먼저 실행합니다. 로그에 `"pong"`이 나오면 Data API를 통해 함수가 실행된 것입니다. 인증 서비스의 `/auth/v1/health`가 응답해도 이 데이터베이스 호출이 성공했다는 뜻은 아니므로, 실패 시 헬스 체크로 대체하지 않습니다.
 
-## 💡 왜 이 구조인가
+## 이미 정지됐거나 계속 켜둬야 한다면
 
-### 1. RPC
-실제 DB 함수 호출이다. Supabase가 프로젝트를 "활성"으로 확실히 인식한다.
-이게 핵심이다.
+이미 멈춘 프로젝트는 Supabase 대시보드에서 **Resume project**를 눌러 재개합니다. GitHub의 예약 실행은 지연되거나 누락될 수 있고, 공개 저장소에 60일간 활동이 없으면 자동으로 비활성화될 수 있습니다. 비활성으로 인한 자동 정지가 없어야 하는 프로젝트라면 예약 실행에 의존하지 않고 Pro를 사용합니다.
 
-### 2. health
-`/auth/v1/health`는 인증이 필요 없다.
-RLS 영향도 없고 401도 없다. RPC가 실패해도 여기서 살린다.
-
-### 왜 `/rest/v1/` 루트는 쓰면 안 되나
-인증 필요, RLS 영향, 실패율 높음. 폴백으로 절대 부적합하다.
-
----
-
-## ⏰ cron 주기 선택
-7일 제한이 있으니 그보다 짧아야 한다.
-
-| 주기 | 평가 |
-|---|---|
-| 3일 | 여유 있음 |
-| **5일** | **✅ 추천** |
-| 7일 | ⚠️ 위험 |
-
-5일이 가장 합리적이다. 충분한 여유가 있고,
-Actions 실행 횟수도 낭비하지 않는다.
-
----
-
-## 🔥 한 줄 요약
-
-> **DB 직접 호출(RPC) + 실패 대비 health 체크,
-> 이게 가장 안정적인 keep-alive 구조다.**
+공식 문서: [Supabase 프로젝트 일시 정지](https://supabase.com/docs/guides/platform/free-project-pausing), [GitHub Actions 예약 실행](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
