@@ -1,5 +1,5 @@
 ---
-categories: [Supabase]
+categories: [BaaS]
 title: Supabase 무료 플랜 자동 정지 방지
 description: Supabase Free 플랜 7일 비활성 자동 정지를 GitHub Actions cron으로 막는 방법. RPC 호출 + health check 폴백 구조로 안정적인 keep-alive를 구현합니다.
 created: 2026-05-05

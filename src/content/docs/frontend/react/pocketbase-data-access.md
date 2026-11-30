@@ -1,5 +1,5 @@
 ---
-categories: [React]
+categories: [BaaS]
 title: PocketBase 시작하기
 description: PocketBase 설치부터 컬렉션 설정, 사용자 로그인, CRUD, 접근 권한, 파일 업로드와 백업까지 설명합니다.
 created: 2026-11-27

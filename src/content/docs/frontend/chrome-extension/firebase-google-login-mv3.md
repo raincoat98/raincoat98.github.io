@@ -1,5 +1,5 @@
 ---
-categories: [Chrome Extension]
+categories: [BaaS]
 title: Chrome 확장 프로그램에 Google 로그인 추가하기
 description: Manifest V3에서 Chrome Identity로 Google 토큰을 받고 Firebase Auth에 로그인하는 최소 예제입니다.
 created: 2025-11-21
