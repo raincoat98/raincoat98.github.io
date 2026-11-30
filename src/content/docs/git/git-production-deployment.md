@@ -1,6 +1,6 @@
 ---
 categories: [Git]
-title: "Git 배포 전략: staging과 production 나누기"
+title: Git 운영 배포 전략
 description: main에 병합한 변경을 검증 환경에서 확인한 뒤 운영에 배포하는 흐름과 production 브랜치가 필요한 경우를 설명합니다.
 created: 2026-11-27
 tags: [Git|orange, GitHub|orange, 배포|teal]
@@ -38,4 +38,4 @@ PR을 `main`에 병합하는 시점과 실제 사용자에게 변경을 내보�
 
 배포한 버전에 문제가 있고 이전 빌드가 현재 데이터베이스와 호환된다면, 이전에 정상 동작한 빌드를 다시 배포합니다. 그다음 운영에서 한 수정이나 변경을 취소하는 PR을 `main`에도 반영합니다. 코드만 이전으로 돌려도 데이터베이스 변경은 되돌아가지 않으므로, 호환 여부를 먼저 확인합니다.
 
-작업 브랜치에서 PR을 여는 기본 흐름은 [Git 브랜치 전략과 GitHub Flow](/git/git-branch-guide/)에서 다룹니다.
+작업 브랜치에서 PR을 여는 기본 흐름은 [GitHub Flow 사용법](/git/git-branch-guide/)에서 다룹니다.

@@ -1,6 +1,6 @@
 ---
 categories: [Git]
-title: Git 복구 가이드
+title: Git 실수 복구하기
 description: Git에서 사라진 커밋을 reflog로 찾고, 공유 여부와 작업 상태에 따라 커밋이나 파일을 복구하는 방법을 설명합니다.
 created: 2026-05-19
 tags: [Git|orange, 버전관리|teal, 복구|teal]
@@ -8,7 +8,6 @@ platform: Git
 readingTime: 6
 ---
 
-# Git 복구 가이드
 
 복구 명령을 실행하기 전에 `git status`로 진행 중인 작업을 확인합니다. 커밋을 되돌려야 한다면 먼저 다른 사람이 그 커밋을 받았는지 확인합니다. 공유된 브랜치에서는 기존 커밋을 지우기보다 변경을 취소하는 새 커밋을 만드는 편이 안전합니다.
 
@@ -98,4 +97,4 @@ git restore --source=<복원할-커밋> -- config.js
 
 비밀 키가 원격 저장소에 올라갔다면 먼저 폐기하고 새 키를 발급합니다. 파일을 지우는 커밋만으로는 이전 커밋의 키가 없어지지 않습니다. 이력 삭제가 필요하면 팀과 작업 범위를 정한 뒤 [GitHub의 민감 데이터 제거 절차](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)를 따릅니다.
 
-공유 브랜치의 운영 방식은 [Git 브랜치 전략과 GitHub Flow](/git/git-branch-guide/)에서 다룹니다.
+공유 브랜치의 운영 방식은 [GitHub Flow 사용법](/git/git-branch-guide/)에서 다룹니다.

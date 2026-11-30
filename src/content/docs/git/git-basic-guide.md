@@ -1,6 +1,6 @@
 ---
 categories: [Git]
-title: "Git 기초 가이드: 설치부터 첫 커밋까지"
+title: Git 시작하기
 description: Windows, macOS, Ubuntu에서 Git을 설치하고 git add와 git commit으로 첫 변경을 기록합니다. GitHub에 올리는 방법도 설명합니다.
 created: 2026-05-19
 tags: [Git|orange, 버전관리|teal]
@@ -114,4 +114,4 @@ cd REPOSITORY
 git pull
 ```
 
-명령의 주소와 폴더 이름은 실제 저장소에 맞게 바꿉니다. 팀 프로젝트에서 작업을 나누는 방법은 [Git 브랜치 전략과 GitHub Flow](/git/git-branch-guide/), 잘못 만든 커밋을 되돌리는 방법은 [Git 복구 가이드](/git/git-recovery-guide/)에서 다룹니다.
+명령의 주소와 폴더 이름은 실제 저장소에 맞게 바꿉니다. 팀 프로젝트에서 작업을 나누는 방법은 [GitHub Flow 사용법](/git/git-branch-guide/), 잘못 만든 커밋을 되돌리는 방법은 [Git 실수 복구하기](/git/git-recovery-guide/)에서 다룹니다.

@@ -1,6 +1,6 @@
 ---
 categories: [Git]
-title: "GitHub README 작성법: 소개부터 첫 실행까지"
+title: GitHub README 작성법
 description: GitHub README에 프로젝트 소개, 설치 조건, 실행 명령을 적는 순서를 실제 개발 블로그 예제로 설명합니다.
 created: 2024-04-12
 tags: [Git|orange, GitHub|orange, README|teal, 문서화|teal]
