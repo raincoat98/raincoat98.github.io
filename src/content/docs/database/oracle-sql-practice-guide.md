@@ -12,7 +12,7 @@ readingTime: 7
 
 데이터를 변경할 때는 대상 행과 커밋 시점을 먼저 확인한다.
 
-**이전 글:** [Oracle SQL 조회 심화 가이드](./oracle-sql-query-guide)
+**이전 글:** [Oracle SQL 조회 심화 가이드](/database/oracle-sql-query-guide/)
 
 ## 데이터 변경 (INSERT / UPDATE / DELETE / MERGE)
 

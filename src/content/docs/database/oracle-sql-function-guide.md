@@ -10,8 +10,8 @@ readingTime: 6
 
 # Oracle SQL 함수 가이드
 
-이전 글: [Oracle SQL 기초 가이드](./oracle-sql-basic-guide)  
-다음 글: [Oracle SQL 조회 심화 가이드](./oracle-sql-query-guide)
+**이전 글:** [Oracle SQL 기초 가이드](/database/oracle-sql-basic-guide/)
+**다음 글:** [Oracle SQL 조회 심화 가이드](/database/oracle-sql-query-guide/)
 
 ## 문자 함수
 

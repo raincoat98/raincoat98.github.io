@@ -16,7 +16,7 @@ readingTime: 6
 - `DEPARTMENT` (부서)
 - `ORDERS` (주문)
 
-**다음 글:** [Oracle SQL 함수 가이드](./oracle-sql-function-guide)
+**다음 글:** [Oracle SQL 함수 가이드](/database/oracle-sql-function-guide/)
 
 ## SQL 4가지 분류
 
