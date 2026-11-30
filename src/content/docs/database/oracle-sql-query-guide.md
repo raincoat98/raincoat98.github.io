@@ -10,7 +10,7 @@ readingTime: 8
 
 # Oracle SQL 조회 심화 가이드
 
-**이전 글:** [Oracle SQL 함수 가이드](/database/oracle-sql-function-guide/)
+**이전 글:** [Oracle SQL 함수 가이드](/database/oracle-sql-function-guide/)<br>
 **다음 글:** [Oracle SQL 가이드](/database/oracle-sql-practice-guide/)
 
 ## 집계와 그룹핑 (GROUP BY / HAVING)
