@@ -1,6 +1,6 @@
 ---
 categories: [React]
-title: "PocketBase 시작하기: 설치부터 로그인과 CRUD까지"
+title: PocketBase 시작하기
 description: PocketBase를 로컬에 설치하고 식물 관리 예제로 컬렉션, 로그인, CRUD, API 접근 규칙, 파일 업로드와 백업을 익힙니다.
 created: 2026-11-27
 tags: [PocketBase|teal, SQLite|blue, JavaScript|blue]
