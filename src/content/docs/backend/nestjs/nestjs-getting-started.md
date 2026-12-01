@@ -1,16 +1,67 @@
 ---
 categories: [백엔드]
 title: NestJS 핵심 정리
-description: 메모 API를 만들며 모듈과 의존성 주입, 요청 처리 순서, 앱의 시작과 종료를 정리합니다.
+description: 첫 API부터 HTTP 메서드, 모듈과 의존성 주입, 요청 처리 순서까지 예제로 설명합니다.
 created: 2026-11-30
 tags: [NestJS|red, Node.js|green, TypeScript|blue]
 platform: NestJS 11
 readingTime: 12
 ---
 
-메모를 저장하는 API 하나라면 Express의 라우트 안에서 입력을 읽고, 검증하고, 저장까지 할 수 있습니다. 같은 검증이나 권한 확인을 여러 경로에서 반복하기 시작하면 어디에 코드를 둘지 정해야 합니다. NestJS는 기능을 모듈로 묶고, 요청을 처리하는 단계마다 코드를 둘 자리를 정해 둡니다.
+## NestJS란?
 
-NestJS는 Node.js 위에서 동작하는 서버 프레임워크입니다. NestJS 11의 기본 HTTP 어댑터는 Express이고, 필요하면 [Fastify 어댑터](https://docs.nestjs.com/techniques/performance)를 선택할 수 있습니다. 간단한 요청 몇 개라면 Express만으로 충분할 수 있습니다. 기능이 늘어나도 입력 검증, 데이터 접근, 권한 확인을 같은 방식으로 나누고 싶을 때 NestJS의 구조가 도움이 됩니다.
+NestJS는 Node.js에서 API 서버를 만드는 프레임워크입니다. 예를 들어 웹 화면이 서버에 메모 목록을 요청하면, NestJS는 그 요청을 목록을 담당하는 함수에 연결합니다. 함수가 배열을 반환하면 NestJS가 JSON 응답을 보냅니다.
+
+NestJS 11은 기본적으로 Express로 HTTP 요청을 받습니다. Express에서는 라우트와 프로젝트 구조를 직접 정하고, NestJS에서는 컨트롤러, 서비스, 모듈이라는 공통 구조를 사용합니다. 작은 API라면 Express만으로도 충분합니다. 기능이 늘어나고 여러 사람이 같은 방식으로 코드를 나눠야 할 때 NestJS의 구조가 도움이 됩니다. HTTP 처리 도구를 바꿔야 한다면 [Fastify 어댑터](https://docs.nestjs.com/techniques/performance)도 사용할 수 있습니다.
+
+먼저 주소 하나에 JSON을 반환하는 간단한 예제를 보여드리겠습니다. 그다음 같은 프로젝트에 메모 기능을 추가하면서 각 파일이 맡는 역할을 살펴봅니다.
+
+## 첫 API 만들기
+
+Node.js 24 LTS와 npm을 준비합니다. [Nest CLI](https://docs.nestjs.com/first-steps)로 NestJS 11 프로젝트를 만듭니다.
+
+```bash
+npx @nestjs/cli@11 new nest-notes --package-manager npm --skip-git
+cd nest-notes
+```
+
+`src/app.controller.ts`를 아래 코드로 바꿉니다. 기본 홈 주소는 그대로 두고 `/hello`를 추가합니다. 메서드 위의 `@Get('hello')`는 NestJS에 `GET /hello` 요청이 오면 바로 아래 함수를 실행하라고 알려줍니다.
+
+```ts
+import { Controller, Get } from '@nestjs/common';
+import { AppService } from './app.service.js';
+
+@Controller()
+export class AppController {
+  constructor(private readonly appService: AppService) {}
+
+  @Get()
+  getHello() {
+    return this.appService.getHello();
+  }
+
+  @Get('hello')
+  hello() {
+    return { message: '안녕하세요, NestJS!' };
+  }
+}
+```
+
+`npm run start:dev`로 서버를 켜고 브라우저에서 `http://localhost:3000/hello`를 엽니다. `{"message":"안녕하세요, NestJS!"}`가 보이면 첫 API가 동작한 것입니다. `/hello`의 응답을 보내는 함수 이름은 `hello`가 아니어도 됩니다. 주소를 결정하는 것은 `@Get('hello')`입니다.
+
+## 조회와 변경을 HTTP 메서드로 구분합니다
+
+같은 `/notes` 주소라도 `GET`은 목록을 읽고, `POST`는 새 메모를 만듭니다. NestJS의 `@Get()`과 `@Post()`는 이 차이를 코드에 표시합니다.
+
+| HTTP 메서드 | 메모 API에서 하는 일 | NestJS 표기 |
+|---|---|---|
+| `GET` | 목록이나 메모 한 건을 조회합니다. | `@Get()` |
+| `POST` | 새 메모를 등록합니다. | `@Post()` |
+| `PUT` | 메모를 전체 교체합니다. | `@Put()` |
+| `PATCH` | 제목처럼 일부 값만 수정합니다. | `@Patch()` |
+| `DELETE` | 메모를 삭제합니다. | `@Delete()` |
+
+이 글에서는 `GET`과 `POST`를 구현합니다. 주소가 `/notes/1`이면 `@Param('id')`로 `1`을 읽고, `/notes?limit=10`이면 `@Query('limit')`로 `10`을 읽습니다. 등록할 제목처럼 요청 본문에 담은 값은 `@Body()`로 받습니다. 더 많은 예시는 [NestJS 컨트롤러 문서](https://docs.nestjs.com/controllers)에서 볼 수 있습니다.
 
 ## 모듈, 컨트롤러, 서비스는 어떻게 연결되나요?
 
@@ -32,29 +83,11 @@ NotesController ── 생성자로 주입받음 ──▶ NotesService
 
 기본 프로바이더는 여러 요청에서 같은 인스턴스를 씁니다. DB 연결 풀을 공유할 수 있지만, 현재 로그인한 사용자처럼 요청마다 달라지는 값을 서비스의 필드에 두면 요청이 서로 영향을 줄 수 있습니다. 그런 값은 메서드 인자로 전달합니다. 요청마다 별도 인스턴스가 필요한 경우에만 [요청 범위와 생성 비용](https://docs.nestjs.com/fundamentals/injection-scopes)을 확인합니다.
 
-## HTTP 요청은 어떤 순서로 처리되나요?
-
-![NestJS 요청은 미들웨어, 가드, 인터셉터 진입, 파이프, 컨트롤러, 인터셉터 복귀 순으로 진행합니다. 처리되지 않은 예외는 예외 필터가 응답으로 바꿉니다.](/images/nestjs-request-lifecycle.svg)
-
-| 코드가 할 일 | 둘 위치 | 실행 시점 |
-|---|---|---|
-| 요청 ID 부여나 기본 요청 로그 | 미들웨어 | 컨트롤러 실행 전 |
-| 로그인과 접근 권한 판단 | 가드 | 파이프가 입력을 검사하기 전 |
-| 처리 시간 측정이나 응답 형식 변환 | 인터셉터 | 처리 함수를 감싸며 요청과 응답 양쪽에서 |
-| 본문 검증이나 경로의 문자열을 숫자로 변환 | 파이프 | 컨트롤러에 인자를 넘기기 전 |
-| 처리되지 않은 예외를 HTTP 응답으로 변환 | 예외 필터 | 일반 응답 흐름에서 벗어났을 때 |
-
-가드에서 요청을 거절하면 컨트롤러까지 가지 않습니다. 파이프에서 등록 본문을 거절하면 저장 서비스도 호출되지 않습니다. 인터셉터는 정상 응답뿐 아니라 자신이 감싼 작업의 오류도 다룰 수 있습니다. 그곳에서 처리하지 않은 예외가 남으면 예외 필터가 처리합니다.
-
-[요청 라이프사이클](https://docs.nestjs.com/faq/request-lifecycle)에서 실행 범위도 구분합니다. 가드와 인터셉터의 진입은 전역, 컨트롤러, 라우트 순이고, 인터셉터의 응답 처리는 반대입니다. 예외 필터는 라우트부터 살펴보고, 그다음 컨트롤러와 전역으로 올라갑니다. 이미 한 필터가 처리한 예외는 다음 필터에 전달되지 않습니다.
-
 ## 메모 API로 구조를 확인합니다
 
-Node.js 24 LTS와 npm을 사용합니다. [Nest CLI](https://docs.nestjs.com/first-steps)로 NestJS 11 프로젝트를 만든 뒤, 입력 검증에 필요한 패키지를 추가합니다.
+앞에서 만든 프로젝트를 그대로 사용합니다. 실행 중인 서버를 잠시 끄고 등록 요청을 검증할 패키지를 설치합니다.
 
 ```bash
-npx @nestjs/cli@11 new nest-notes --package-manager npm --skip-git
-cd nest-notes
 npm install class-validator class-transformer
 ```
 
@@ -205,6 +238,22 @@ curl -i http://localhost:3000/notes/999
 ```
 
 첫 목록은 `200`과 `[]`입니다. 등록은 `201`과 `{"id":1,"title":"첫 메모"}`를 반환하고, 상세 조회에서는 같은 메모가 나옵니다. 공백 제목과 정수가 아닌 ID는 `400`입니다. `999`는 정수지만 데이터가 없으므로 `404`입니다. 같은 API를 라우트 함수로 직접 만드는 구성은 [Express 시작하기](/backend/express/express-getting-started/)에서 비교할 수 있습니다.
+
+## HTTP 요청은 어떤 순서로 처리되나요?
+
+![NestJS 요청은 미들웨어, 가드, 인터셉터 진입, 파이프, 컨트롤러, 인터셉터 복귀 순으로 진행합니다. 처리되지 않은 예외는 예외 필터가 응답으로 바꿉니다.](/images/nestjs-request-lifecycle.svg)
+
+| 코드가 할 일 | 둘 위치 | 실행 시점 |
+|---|---|---|
+| 요청 ID 부여나 기본 요청 로그 | 미들웨어 | 컨트롤러 실행 전 |
+| 로그인과 접근 권한 판단 | 가드 | 파이프가 입력을 검사하기 전 |
+| 처리 시간 측정이나 응답 형식 변환 | 인터셉터 | 처리 함수를 감싸며 요청과 응답 양쪽에서 |
+| 본문 검증이나 경로의 문자열을 숫자로 변환 | 파이프 | 컨트롤러에 인자를 넘기기 전 |
+| 처리되지 않은 예외를 HTTP 응답으로 변환 | 예외 필터 | 일반 응답 흐름에서 벗어났을 때 |
+
+가드에서 요청을 거절하면 컨트롤러까지 가지 않습니다. 파이프에서 등록 본문을 거절하면 저장 서비스도 호출되지 않습니다. 인터셉터는 정상 응답뿐 아니라 자신이 감싼 작업의 오류도 다룰 수 있습니다. 그곳에서 처리하지 않은 예외가 남으면 예외 필터가 처리합니다.
+
+[요청 라이프사이클](https://docs.nestjs.com/faq/request-lifecycle)에서 실행 범위도 구분합니다. 가드와 인터셉터의 진입은 전역, 컨트롤러, 라우트 순이고, 인터셉터의 응답 처리는 반대입니다. 예외 필터는 라우트부터 살펴보고, 그다음 컨트롤러와 전역으로 올라갑니다. 이미 한 필터가 처리한 예외는 다음 필터에 전달되지 않습니다.
 
 ## 앱 시작과 종료에도 라이프사이클이 있습니다
 
