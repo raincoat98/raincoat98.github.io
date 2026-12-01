@@ -1,6 +1,7 @@
 ---
 categories: [소개]
 title: Raincoat
+order: 10
 description: 프론트엔드 개발자 우상욱입니다. 웹 개발을 시작한 계기와 이 블로그에 기록하는 내용을 소개합니다.
 created: 2024-04-26
 tags: [소개|purple, About Me|purple]

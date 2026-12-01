@@ -11,7 +11,7 @@ for (const post of await getPublishedPosts()) {
   else postsByCategory.set(category, [post]);
 }
 const categories = [...postsByCategory]
-  .sort(([a], [b]) => a.localeCompare(b, "ko"))
+  .sort(([a], [b]) => Number(b === "소개") - Number(a === "소개") || a.localeCompare(b, "ko"))
   .map(([category, posts]) => ({ category, posts: sortCategoryPosts(posts) }));
 const nav = [
   { text: "홈", href: "/" },
