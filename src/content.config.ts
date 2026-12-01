@@ -26,6 +26,7 @@ const docs = defineCollection({
       readingTime: z.number().optional(),
       image: image().optional(),
       layout: z.string().optional(),
+      series: z.string().trim().min(1).optional(),
       order: z.number().optional(),
       draft: z.boolean().default(false),
     }),

@@ -1,6 +1,7 @@
 ---
 categories: [Git]
 title: Git 운영 배포 전략
+order: 30
 description: main에 병합한 변경을 검증 환경에서 확인한 뒤 운영에 배포하는 흐름과 production 브랜치가 필요한 경우를 설명합니다.
 created: 2026-11-27
 tags: [Git|orange, GitHub|orange, 배포|teal]

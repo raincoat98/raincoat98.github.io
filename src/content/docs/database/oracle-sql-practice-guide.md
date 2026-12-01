@@ -1,6 +1,8 @@
 ---
 categories: [Database]
 title: Oracle SQL 가이드
+series: Oracle SQL
+order: 40
 description: Oracle SQL의 데이터 변경과 트랜잭션, 페이징, 뷰, 시퀀스, 인덱스 예제를 다룬다.
 created: 2026-06-04
 tags: [SQL|teal, Oracle|red, Database|teal]

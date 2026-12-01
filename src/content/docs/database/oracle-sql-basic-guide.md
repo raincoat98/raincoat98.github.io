@@ -1,6 +1,8 @@
 ---
 categories: [Database]
 title: Oracle SQL 기초 가이드
+series: Oracle SQL
+order: 10
 description: Oracle의 데이터 타입과 테이블 생성, SELECT를 이용한 조회와 정렬을 다룬다.
 created: 2026-06-04
 tags: [SQL|teal, Oracle|red, Database|teal]

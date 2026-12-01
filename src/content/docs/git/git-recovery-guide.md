@@ -1,6 +1,7 @@
 ---
 categories: [Git]
 title: Git 실수 복구하기
+order: 40
 description: Git에서 사라진 커밋을 reflog로 찾고, 공유 여부와 작업 상태에 따라 커밋이나 파일을 복구하는 방법을 설명합니다.
 created: 2026-05-19
 tags: [Git|orange, 버전관리|teal, 복구|teal]

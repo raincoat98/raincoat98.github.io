@@ -1,6 +1,8 @@
 ---
 categories: [Database]
 title: Oracle SQL 조회 심화 가이드
+series: Oracle SQL
+order: 30
 description: Oracle SQL 집계와 조인, 서브쿼리, 집합 연산, 윈도우 함수, 계층 쿼리를 예제로 다룬다.
 created: 2026-06-04
 tags: [SQL|teal, Oracle|red, Database|teal]

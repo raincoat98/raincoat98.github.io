@@ -1,6 +1,7 @@
 ---
 categories: [Git]
 title: GitHub Flow 사용법
+order: 20
 description: GitHub Flow에서 main으로부터 작업 브랜치를 만들고, 커밋과 푸시를 거쳐 Pull Request로 병합하는 방법입니다.
 created: 2026-05-19
 tags: [Git|orange, GitHub|orange, 브랜치전략|teal]

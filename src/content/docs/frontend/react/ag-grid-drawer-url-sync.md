@@ -1,6 +1,8 @@
 ---
 categories: [React]
 title: AG Grid 상세 Drawer를 URL로 복원하기
+series: AG Grid
+order: 20
 description: React Router로 상품 ID와 페이지 번호를 URL에 저장하고, 새로고침이나 뒤로 가기 후 Ant Design Drawer와 AG Grid 선택 행을 복원합니다.
 created: 2026-02-13
 tags: [React|blue, AG Grid|blue, Drawer|teal, URL 상태|teal, React Router|teal]

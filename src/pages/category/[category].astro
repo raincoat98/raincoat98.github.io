@@ -1,18 +1,10 @@
 ---
-import { getCollection, type CollectionEntry } from "astro:content";
+import { getPublishedPosts, sortCategoryPosts, type Post } from "../../lib/posts";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 
-type Post = CollectionEntry<"docs">;
-
 export async function getStaticPaths() {
-  function ts(q: Post): number {
-    return (q.data.created ?? q.data.date)?.getTime?.() ?? 0;
-  }
-  const all = (await getCollection("docs")).filter(
-    (p) => !!p.data.title && !p.id.includes("examples/") && !p.data.draft
-  );
   const cats = new Map<string, Post[]>();
-  for (const post of all) {
+  for (const post of await getPublishedPosts()) {
     const raw = post.data.categories[0];
     if (!raw) continue;
     const cat = raw.split("|")[0].trim();
@@ -22,7 +14,7 @@ export async function getStaticPaths() {
   }
   return [...cats.entries()].map(([category, posts]) => ({
     params: { category: category.toLowerCase() },
-    props: { category, posts: [...posts].sort((a, b) => ts(b) - ts(a)) },
+    props: { category, posts: sortCategoryPosts(posts) },
   }));
 }
 

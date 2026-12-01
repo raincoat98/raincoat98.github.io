@@ -1,6 +1,8 @@
 ---
 categories: [BaaS]
 title: Supabase 무료 플랜 자동 정지 방지
+series: Supabase
+order: 20
 description: Supabase 무료 프로젝트가 일시 정지되는 조건과 GitHub Actions로 데이터베이스 요청을 예약하는 방법을 설명합니다.
 created: 2026-05-05
 tags: [Supabase|teal, GitHub Actions|orange, DevOps|teal]

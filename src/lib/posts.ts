@@ -16,6 +16,20 @@ export async function getPublishedPosts(): Promise<Post[]> {
     });
 }
 
+// Category lists start newest-first. Stable sorting keeps that order for ties.
+export function sortCategoryPosts(posts: Post[]): Post[] {
+  posts.sort((a, b) => (a.data.order ?? Infinity) - (b.data.order ?? Infinity));
+
+  const groups = new Map<string | Post, Post[]>();
+  for (const post of posts) {
+    const key = post.data.series ?? post;
+    const group = groups.get(key);
+    if (group) group.push(post);
+    else groups.set(key, [post]);
+  }
+  return [...groups.values()].flat();
+}
+
 export function getPostCategories(posts: Post[]): string[] {
   return [...new Set(posts.flatMap((post) => post.data.categories.map((category) => category.split("|")[0].trim())))].sort();
 }

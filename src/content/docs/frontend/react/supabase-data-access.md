@@ -1,6 +1,8 @@
 ---
 categories: [BaaS]
 title: Supabase 시작하기
+series: Supabase
+order: 10
 description: Supabase 요금제를 살펴보고 로그인과 메모 CRUD를 실습합니다.
 created: 2026-11-27
 tags: [React|blue, Supabase|teal, TanStack Query|orange, TypeScript|blue]

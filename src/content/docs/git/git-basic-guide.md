@@ -1,6 +1,7 @@
 ---
 categories: [Git]
 title: Git 시작하기
+order: 10
 description: Windows, macOS, Ubuntu에서 Git을 설치하고 git add와 git commit으로 첫 변경을 기록합니다. GitHub에 올리는 방법도 설명합니다.
 created: 2026-05-19
 tags: [Git|orange, 버전관리|teal]

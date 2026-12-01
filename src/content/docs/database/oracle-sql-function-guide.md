@@ -1,6 +1,8 @@
 ---
 categories: [Database]
 title: Oracle SQL 함수 가이드
+series: Oracle SQL
+order: 20
 description: Oracle SQL에서 문자, 숫자, 날짜, 타입 변환, NULL 처리, 조건 분기에 쓰는 함수와 예제.
 created: 2026-06-04
 tags: [SQL|teal, Oracle|red, Database|teal]

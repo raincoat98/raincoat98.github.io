@@ -1,7 +1,7 @@
 ---
 import ThemeToggle from "./ThemeToggle.astro";
 import SearchOverlay from "./SearchOverlay.astro";
-import { getPublishedPosts } from "../lib/posts";
+import { getPublishedPosts, sortCategoryPosts } from "../lib/posts";
 
 const postsByCategory = new Map<string, Awaited<ReturnType<typeof getPublishedPosts>>>();
 for (const post of await getPublishedPosts()) {
@@ -10,7 +10,9 @@ for (const post of await getPublishedPosts()) {
   if (group) group.push(post);
   else postsByCategory.set(category, [post]);
 }
-const categories = [...postsByCategory].sort(([a], [b]) => a.localeCompare(b, "ko"));
+const categories = [...postsByCategory]
+  .sort(([a], [b]) => a.localeCompare(b, "ko"))
+  .map(([category, posts]) => ({ category, posts: sortCategoryPosts(posts) }));
 const nav = [
   { text: "홈", href: "/" },
   { text: "소개", href: "/introduce/about-me/" },
@@ -91,7 +93,7 @@ const isActive = (item: { href: string }) =>
   </nav>
   <nav class="drawer-posts" aria-label="카테고리별 글">
     <ul>
-      {categories.map(([category, posts]) => (
+      {categories.map(({ category, posts }) => (
         <li>
           <details open>
             <summary>{category === "Database" ? "데이터베이스" : category} <small>{posts.length}</small></summary>

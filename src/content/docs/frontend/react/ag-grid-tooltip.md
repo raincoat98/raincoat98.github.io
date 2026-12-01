@@ -1,6 +1,8 @@
 ---
 categories: [React]
 title: AG Grid Tooltip 사용법
+series: AG Grid
+order: 10
 description: AG Grid에서 셀과 헤더에 툴팁을 추가하고 표시 조건을 설정하는 방법입니다.
 created: 2026-05-31
 tags: [AG Grid|blue, React|blue, Tooltip|teal, tooltipField|teal, tooltipValueGetter|teal]
