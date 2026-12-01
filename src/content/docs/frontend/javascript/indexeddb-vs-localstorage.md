@@ -1,136 +1,92 @@
 ---
 categories: [JavaScript]
-title: IndexedDB vs LocalStorage 차이점 완전 비교
-description: IndexedDB vs LocalStorage 저장 용량·동기/비동기·데이터 타입·브라우저 지원 완전 비교. 웹 스토리지 선택 기준과 활용 팁을 정리합니다.
+title: IndexedDB와 localStorage
+description: 테마는 문자열로 저장하고, 오프라인 메모는 상태별로 조회합니다. 두 저장소의 선택 기준과 저장 완료를 확인하는 방법을 살펴봅니다.
 created: 2025-09-17
 tags: [JavaScript|orange, IndexedDB|teal, LocalStorage|teal, 웹 스토리지|teal, 브라우저 저장소|teal]
 platform: Browser
-readingTime: 7
+readingTime: 5
 ---
 
-# IndexedDB vs LocalStorage 차이점 완전 비교
+메모 앱에서 테마는 새로고침해도 유지해야 합니다. 인터넷 없이 작성한 메모는 한 건씩 수정하고, 연결이 돌아오면 아직 전송하지 않은 것만 찾아야 합니다. 테마는 키 하나로 읽을 수 있으므로 `localStorage`에 저장합니다. 메모는 개별 레코드를 수정하고 상태별로 조회할 수 있도록 IndexedDB에 저장합니다.
 
-클라이언트에 데이터를 저장할 때 가장 많이 고민하는 두 가지입니다.
-결론부터 말하면 **간단한 설정값은 LocalStorage, 대용량·구조화 데이터는 IndexedDB**입니다.
+## 테마 설정은 localStorage에 저장합니다
 
----
+`localStorage`는 문자열 키와 값을 저장합니다. 테마나 언어처럼 작은 설정은 키만 알면 바로 읽을 수 있고, 값이 없으면 `getItem()`이 `null`을 반환합니다. 객체를 넣으려면 JSON 같은 문자열 형식으로 변환해야 합니다. 읽기와 쓰기는 동기식이므로 큰 데이터를 변환하고 저장하는 작업을 화면 처리 중에 반복하면 메인 스레드를 막을 수 있습니다.
 
-## 한눈에 비교
-
-| 항목 | LocalStorage | IndexedDB |
-|------|-------------|-----------|
-| 저장 용량 | 5~10MB | 수백 MB ~ GB |
-| 데이터 타입 | 문자열만 | 객체, Blob, File 등 |
-| 동작 방식 | 동기 (메인 스레드 블로킹) | 비동기 |
-| 검색·필터 | 키로만 접근 | 인덱스, 범위 쿼리 지원 |
-| 트랜잭션 | 없음 | ACID 트랜잭션 지원 |
-| 사용 난이도 | 쉬움 | 복잡 (래퍼 라이브러리 권장) |
-
----
-
-## LocalStorage
-
-키-값 쌍으로 문자열을 저장합니다. 사용법이 단순하고 동기적으로 동작합니다.
+저장소 사용이 허용된 `localhost` 또는 HTTPS 페이지에서 개발자 도구 콘솔을 열고 실행합니다.
 
 ```js
-// 저장
-localStorage.setItem("theme", "dark");
-
-// 읽기
-const theme = localStorage.getItem("theme");
-
-// 삭제
-localStorage.removeItem("theme");
+try {
+  localStorage.setItem("notes:theme", "dark");
+  console.log(localStorage.getItem("notes:theme")); // "dark"
+} catch (error) {
+  console.error("테마를 저장하지 못했습니다.", error);
+}
 ```
 
-객체를 저장할 때는 직렬화가 필요합니다.
+새로고침한 뒤 같은 페이지에서 `localStorage.getItem("notes:theme")`만 실행해도 `"dark"`가 나옵니다. `localStorage.removeItem("notes:theme")`을 실행하면 다음 조회 결과는 `null`입니다.
+
+## 오프라인 메모는 IndexedDB에 저장합니다
+
+메모를 하나의 JSON 배열로 저장하면 한 건을 고칠 때도 배열 전체를 읽고 다시 써야 합니다. IndexedDB에서는 `id`를 키로 삼아 필요한 레코드만 바꿀 수 있습니다. `status`를 인덱스로 만들면 앱에서 메모 전체를 읽어 필터링하지 않고도 전송 대기 메모만 조회할 수 있습니다.
+
+다음 코드는 같은 브라우저 콘솔에서 실행할 수 있습니다. `upgradeneeded`에서 최초로 저장소와 인덱스를 만들고, 두 메모를 하나의 쓰기 트랜잭션에 넣습니다.
 
 ```js
-// 저장
-localStorage.setItem("user", JSON.stringify({ name: "John", age: 30 }));
+const openNotes = indexedDB.open("offline-notes-demo", 1);
 
-// 읽기
-const user = JSON.parse(localStorage.getItem("user"));
-```
+openNotes.onupgradeneeded = () => {
+  const notes = openNotes.result.createObjectStore("notes", { keyPath: "id" });
+  notes.createIndex("byStatus", "status");
+};
 
-자주 쓴다면 유틸리티 함수로 감싸두는 게 편합니다.
+openNotes.onerror = () => console.error(openNotes.error);
+openNotes.onsuccess = () => {
+  const db = openNotes.result;
+  const write = db.transaction("notes", "readwrite");
+  const notes = write.objectStore("notes");
 
-```js
-const storage = {
-  set(key, value) {
-    localStorage.setItem(key, JSON.stringify(value));
-  },
-  get(key) {
-    const item = localStorage.getItem(key);
-    return item ? JSON.parse(item) : null;
-  },
+  write.onabort = () => {
+    console.error("저장 취소", write.error);
+    db.close();
+  };
+  write.oncomplete = () => {
+    console.log("저장 완료");
+    const read = db.transaction("notes", "readonly");
+    const pending = read.objectStore("notes").index("byStatus").getAll("pending");
+
+    read.oncomplete = () => {
+      console.log(pending.result.map((note) => note.id)); // [1]
+      db.close();
+    };
+    read.onabort = () => {
+      console.error("조회 실패", read.error);
+      db.close();
+    };
+  };
+
+  notes.put({ id: 1, text: "회의 메모", status: "pending" });
+  notes.put({ id: 2, text: "장보기 목록", status: "synced" });
 };
 ```
 
----
+콘솔에는 `저장 완료`와 `[1]`이 순서대로 나옵니다. 개별 `put()` 요청의 `success`는 그 요청이 성공했다는 뜻입니다. 이후 같은 트랜잭션의 다른 요청이 실패하면 앞선 변경도 취소될 수 있으므로, 저장 완료 표시는 트랜잭션의 `complete`에서 합니다. 두 `put()` 다음에 `write.abort()`를 추가해 실행하면 `저장 취소`만 나오고 조회는 시작하지 않습니다. 이전 실행에서 커밋한 레코드는 그대로 남습니다.
 
-## IndexedDB
+여기서 저장 완료는 브라우저의 쓰기 트랜잭션이 커밋됐다는 뜻입니다. 이 예제는 서버 전송이나 동기화를 구현하지 않습니다.
 
-브라우저에 내장된 NoSQL 데이터베이스입니다. 비동기로 동작하며 인덱싱과 트랜잭션을 지원합니다.
+## 저장 범위와 보안
 
-```js
-const request = indexedDB.open("MyDatabase", 1);
+두 저장소는 기본적으로 출처(origin) 단위로 분리합니다. 출처는 스킴, 호스트, 포트로 구분하므로 같은 호스트여도 HTTP와 HTTPS는 저장소가 다릅니다. 반대로 URL 경로만 다른 페이지는 저장소를 따로 갖지 않습니다. 다른 사이트에 삽입된 `iframe`에서는 브라우저 정책에 따라 저장소가 추가로 분리되거나 접근이 제한될 수 있습니다.
 
-request.onupgradeneeded = (event) => {
-  const db = event.target.result;
-  const store = db.createObjectStore("users", { keyPath: "id" });
-  store.createIndex("name", "name", { unique: false });
-};
+용량을 고정값으로 가정하지 않습니다. 쓰기는 용량 제한이나 브라우저 설정 때문에 실패할 수 있고, 사용자가 사이트 데이터를 지우거나 브라우저가 데이터를 정리하면 저장한 값이 사라질 수 있습니다. 기본값으로 복구할 수 있는 설정과 잃으면 안 되는 메모를 구분하고, 중요한 데이터에는 서버 동기화나 내보내기 같은 복구 수단을 마련합니다.
 
-request.onsuccess = (event) => {
-  const db = event.target.result;
-  const tx = db.transaction(["users"], "readwrite");
-  tx.objectStore("users").add({ id: 1, name: "John", age: 30 });
-};
-```
+같은 출처에서 실행되는 스크립트는 두 저장소의 값을 읽거나 바꿀 수 있습니다. XSS로 악성 스크립트가 실행되면 HTTPS를 사용해도 이 접근을 막을 수 없습니다. 세션 토큰이나 비밀번호는 여기에 두지 않고, 저장소에서 읽은 값도 신뢰할 수 없는 입력으로 다룹니다.
 
-날 API가 복잡하기 때문에 실제로는 래퍼 라이브러리를 씁니다.
+## 참고 문서
 
-### 래퍼 라이브러리
-
-- **Dexie.js** — 가장 인기 있고 기능이 풍부함
-- **idb** — Google이 만든 경량 Promise 기반 래퍼
-- **localForage** — LocalStorage와 유사한 API로 IndexedDB 사용
-
-```js
-// Dexie.js 예시
-import Dexie from "dexie";
-
-const db = new Dexie("MyDatabase");
-db.version(1).stores({ users: "++id, name, age" });
-
-await db.users.add({ name: "John", age: 30 });
-const result = await db.users.where("age").above(25).toArray();
-```
-
----
-
-## 언제 무엇을 쓸까
-
-**LocalStorage**
-- 다크모드, 언어 설정 같은 사용자 환경설정
-- 5MB 미만의 단순 키-값 데이터
-- 빠르게 구현해야 할 때
-
-**IndexedDB**
-- 오프라인 지원이 필요한 PWA
-- 이미지, 파일 등 Blob 데이터 저장
-- 검색·필터가 필요한 대용량 데이터
-- 오프라인 이메일, 미디어 라이브러리, 게임 세이브 데이터
-
-두 가지를 함께 쓰는 경우도 많습니다. 사용자 설정은 LocalStorage에, 애플리케이션 데이터는 IndexedDB에 분리하는 방식입니다.
-
----
-
-## 보안 주의사항
-
-두 스토리지 모두 같은 도메인의 JavaScript에서 접근 가능합니다.
-
-- XSS 공격에 노출될 수 있으므로 민감한 정보(토큰, 비밀번호)는 저장하지 마세요
-- 꼭 저장해야 한다면 암호화 후 저장하세요
-- HTTPS 환경에서 사용하세요
+- [WHATWG HTML: Web Storage](https://html.spec.whatwg.org/multipage/webstorage.html)
+- [W3C IndexedDB: 트랜잭션](https://w3c.github.io/IndexedDB/#transaction-construct)
+- [WHATWG Storage: 저장 키](https://storage.spec.whatwg.org/#storage-keys)
+- [MDN: 저장 용량과 데이터 정리 기준](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria)
+- [OWASP: 브라우저 저장소 보안](https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#storage-apis)

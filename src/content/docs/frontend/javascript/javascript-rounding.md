@@ -1,169 +1,52 @@
 ---
 categories: [JavaScript]
-title: JavaScript 소수점 반올림 버그 해결
-description: JavaScript 부동소수점 오차로 인한 반올림 버그 원인과 해결법. Number.EPSILON 패턴, toFixed 주의사항, decimal.js 활용까지 예제로 정리합니다.
+title: JavaScript 소수점 반올림
+description: 1.005가 1.01로 반올림되지 않는 이유와 표시용 숫자, 정산용 금액을 다루는 방법을 설명합니다.
 created: 2026-01-08
-tags: [JavaScript|orange, 반올림|orange, Math.round|teal, Number.EPSILON|teal, 부동소수점|orange, decimal.js|teal]
+tags: [JavaScript|orange, 반올림|orange, 부동소수점|orange, decimal.js|teal]
 platform: Browser / Node.js
-readingTime: 6
+readingTime: 3
 ---
 
-# JavaScript 소수점 반올림 버그 해결
+`Math.round(1.005 * 100) / 100`은 `1.01`이 아니라 `1`을 반환합니다. 계산 규칙을 바꾸기 전에, 입력을 근삿값으로 다뤄도 되는지부터 정합니다. 그래프의 숫자를 보여 주는 일과 결제 금액을 확정하는 일에는 같은 방법을 쓰기 어렵습니다.
 
-`Math.round(1.005 * 100) / 100`이 `1.01`이 아니라 `1`을 반환합니다.
-부동소수점 때문에 발생하는 버그인데, 실제로는 자주 마주칩니다.
+## 반올림 전에 이미 값이 달라집니다
 
----
-
-## 왜 Math.round()만으로는 안 될까
-
-JavaScript는 IEEE 754 부동소수점 방식을 따릅니다. 보이는 숫자와 내부 저장값이 다를 수 있어요.
+JavaScript의 `Number`는 2진 부동소수점입니다. `1.005`를 정확히 표현할 수 없어 가까운 값으로 저장합니다. 그 값에 `100`을 곱하면 반올림 경계인 `100.5`에 못 미칩니다.
 
 ```js
-console.log(1.005);              // 1.005처럼 보이지만
-console.log(1.005.toFixed(20));  // 실제로는 1.00499999999999990...
-
-Math.round(1.005 * 100) / 100;   // 1 (틀림!)
+console.log((1.005).toFixed(20)); // "1.00499999999999989342"
+console.log(1.005 * 100);        // 100.49999999999999
+console.log(Math.round(1.005 * 100) / 100); // 1
 ```
 
-**금융 계산, 가격 표시, 통계**에서 특히 치명적입니다.
+[`Number.EPSILON`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/EPSILON)은 `1`과 그다음으로 표현할 수 있는 수의 차이입니다. 크기가 다른 숫자에 같은 값을 더한다고 같은 효과가 나지는 않습니다. `10.075`처럼 `Number.EPSILON`을 더해도 소수 둘째 자리 반올림이 기대와 다른 값이 있습니다.
 
----
+## 표시할 자릿수만 정할 때
 
-## 정답 패턴
-
-`Number.EPSILON`(약 `2.22e-16`)을 더해서 부동소수점 오차를 보정합니다.
+센서에서 받은 근삿값을 화면에 소수 둘째 자리까지 보여 주려면 [`toFixed(2)`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/toFixed)를 사용할 수 있습니다. 결과는 문자열이므로 계산에 다시 넣지 않고 화면에 그대로 표시합니다.
 
 ```js
-const round = (num, digits = 0) => {
-  const factor = 10 ** digits;
-  return Math.round((num + Number.EPSILON) * factor) / factor;
-};
-
-round(1.005, 2);     // 1.01 ✓
-round(2.675, 2);     // 2.68 ✓
-round(0.1 + 0.2, 2); // 0.3 ✓
+const temperature = 23.5;
+console.log(temperature.toFixed(2)); // "23.50"
 ```
 
-대부분의 경우 이 함수 하나면 충분합니다.
+`toFixed()`도 이미 저장된 `Number`를 대상으로 동작합니다. 정확한 10진 입력에 정해진 반올림 규칙을 적용해야 할 때는 표시 함수에 계산을 맡기지 않습니다.
 
-### 자주 쓰는 자릿수는 전용 함수로
+## 금액의 반올림 규칙을 코드에 적습니다
 
-대량 데이터를 반복 처리할 때는 전용 함수가 빠릅니다.
+서버가 센트처럼 가장 작은 단위의 정수를 준다면 합산도 그 단위로 합니다. `Number`로 합산할 때는 합계가 안전한 정수 범위를 넘지 않아야 합니다. 세율처럼 소수 입력이 있고 반올림 경계가 중요하다면, 원본을 문자열로 받아 10진 계산을 하는 편이 명확합니다.
 
-```js
-const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
-const round3 = (n) => Math.round((n + Number.EPSILON) * 1000) / 1000;
-
-prices.map(round2);  // 가장 빠름
-```
-
----
-
-## 버림 / 올림
-
-```js
-const floorRound = (n, d = 0) => Math.floor(n * 10 ** d) / 10 ** d;
-const ceilRound = (n, d = 0) => Math.ceil(n * 10 ** d) / 10 ** d;
-
-floorRound(1.999, 2); // 1.99
-ceilRound(1.001, 2);  // 1.01
-```
-
----
-
-## 금융·정산은 정수 단위로
-
-정확도가 절대적인 영역(돈 계산)에서는 **소수점을 쓰지 말고 정수 단위로 계산**하세요. 가장 안전합니다.
-
-```js
-// 가격을 센트 단위로 저장
-const cents = Math.round(price * 100);
-
-// 모든 계산을 정수로
-const tax = Math.round(cents * 0.1);
-const total = cents + tax;
-
-// 출력할 때만 다시 소수점으로
-const displayPrice = total / 100;
-```
-
-### 더 정밀하게
-
-복잡한 금융 계산이라면 [decimal.js](https://github.com/MikeMcl/decimal.js)를 쓰세요.
+Node.js 프로젝트에서 `npm install decimal.js@10`을 실행하고 아래 코드를 `rounding.mjs`에 넣어 실행합니다. 이 예제의 규칙은 절반인 경우 0에서 멀어지는 쪽으로 반올림하는 것입니다. 이미 `Number`로 계산한 값에 `Decimal`을 적용해도 앞서 잃은 정밀도가 돌아오지는 않습니다.
 
 ```js
 import Decimal from "decimal.js";
 
-const price = new Decimal("1.005");
-price.toDecimalPlaces(2).toNumber(); // 1.01
+const price = new Decimal("10.075");
+const refund = new Decimal("-10.075");
+
+console.log(price.toFixed(2, Decimal.ROUND_HALF_UP));  // "10.08"
+console.log(refund.toFixed(2, Decimal.ROUND_HALF_UP)); // "-10.08"
 ```
 
-| 라이브러리 | 특징 |
-|----------|------|
-| `decimal.js` | 가장 인기, 기능 풍부 |
-| `big.js` | 경량, 기본 기능 |
-| `bignumber.js` | 큰 숫자 전문 |
-
----
-
-## 계산용 vs 표시용 분리
-
-UI에 표시할 때는 `toFixed()`를 쓰되, **계산 후 마지막에만** 사용해야 합니다.
-
-```js
-// ✅ 계산은 숫자로, 표시할 때만 문자열로
-const total = round2(price + tax);
-const display = `$${total.toFixed(2)}`;
-
-// ❌ toFixed() 결과를 다시 계산에 쓰면 안 됨
-const wrong = parseFloat(price.toFixed(2)) + 0.1; // 오차 재발생
-```
-
----
-
-## 상황별 추천
-
-| 상황 | 방법 |
-|------|------|
-| UI 표시 | `toFixed()` |
-| 일반 계산 | `round + Number.EPSILON` |
-| 대량 연산 | 자릿수 전용 함수 (`round2`) |
-| 금융·정산 | 정수 단위 계산 |
-| 정밀 계산 | `decimal.js` |
-
----
-
-## 자주 하는 실수
-
-### 부동소수점 비교
-
-```js
-0.1 + 0.2 === 0.3;  // false ❌
-
-// 올바른 비교
-Math.abs((0.1 + 0.2) - 0.3) < Number.EPSILON;  // true ✓
-```
-
-### 반올림 중첩
-
-```js
-round(round(value, 2), 1);  // ❌ 정확도 떨어짐
-round(value, 1);            // ✅ 한 번만
-```
-
----
-
-## 한 줄 정리
-
-> 일반 계산은 `Number.EPSILON` 보정, 돈은 정수 단위, UI는 `toFixed()` — 그 외엔 `decimal.js`.
-
-```js
-// 어디서든 쓸 수 있는 유틸
-export const round = (num, digits = 0) => {
-  const factor = 10 ** digits;
-  return Math.round((num + Number.EPSILON) * factor) / factor;
-};
-
-export const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
-```
+[`decimal.js`](https://mikemcl.github.io/decimal.js/#toFixed)를 사용해도 정책은 별도로 정해야 합니다. 품목마다 반올림한 뒤 합산할지, 합산한 뒤 한 번만 반올림할지에 따라 결제 금액이 달라질 수 있습니다. 양수와 음수의 경계값뿐 아니라 반올림이 적용되는 단계도 검증합니다.

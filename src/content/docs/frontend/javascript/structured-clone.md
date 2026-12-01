@@ -1,122 +1,104 @@
 ---
 categories: [JavaScript]
-title: JavaScript structuredClone 완전 정리
-description: structuredClone vs JSON.parse/stringify vs lodash cloneDeep 깊은 복사 완전 비교. 순환 참조·Date·Map·Set 지원 여부, 성능 차이까지 실전 예제로 정리합니다.
+title: JavaScript 깊은 복사 방법 비교
+description: 복사할 값의 타입과 참조를 기준으로 structuredClone, JSON 변환, Lodash cloneDeep을 비교합니다.
 created: 2024-01-01
 tags: [JavaScript|orange, Frontend|blue]
 platform: Frontend
 readingTime: 3
 ---
 
-# JavaScript structuredClone 완전 정리
+편집 화면에서 원본과 별도로 수정할 초안을 만든다고 가정합니다. `{ ...original }`은 중첩된 객체를 원본과 공유하고, JSON으로 변환했다가 읽으면 `Date`가 문자열로 바뀝니다. 어떤 값의 타입을 보존해야 하는지, 어떤 참조를 새로 만들어야 하는지 먼저 확인하면 복사 방법을 고를 수 있습니다.
 
-JavaScript에서 객체를 복사하는 방법은 여러 가지가 있습니다. 이 글에서는 가장 많이 쓰이는 세 가지 방법(`structuredClone`, `lodash cloneDeep`, `JSON.parse(JSON.stringify())`)을 비교해보겠습니다 😃
+## 중첩 데이터와 순환 참조
 
-## structuredClone
-
-`structuredClone`은 JavaScript에 내장된 깊은 복사 기능입니다. 중첩된 객체나 다양한 데이터 타입도 문제없이 복사할 수 있습니다. 원본 데이터를 수정해도 복사된 데이터에는 영향을 주지 않습니다.
+[`structuredClone()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/structuredClone)은 실행 환경이 지원하는 내장 API입니다. 중첩된 일반 객체뿐 아니라 `Date`, `Map`, `Set` 같은 값의 타입을 보존합니다. 이미 복사한 객체를 기억하므로 순환 참조도 새 객체 안에서 다시 연결합니다.
 
 ```javascript
 const original = {
-  name: "Test Object",
-  date: new Date(),
-  nested: {
-    count: 5,
-    flags: new Set([true, false]),
-  },
+  savedAt: new Date("2024-01-01T00:00:00Z"),
+  items: new Map([["pencil", { quantity: 1 }]]),
 };
+original.self = original;
 
-const cloned = structuredClone(original);
+const draft = structuredClone(original);
+draft.items.get("pencil").quantity = 2;
 
-console.log(cloned);
-// { name: 'Test Object', date: Date 객체, nested: { count: 5, flags: Set { true, false } } }
+console.log(draft.savedAt instanceof Date); // true
+console.log(original.items.get("pencil").quantity); // 1
+console.log(draft.self === draft); // true
 ```
 
-**장점**:
+[구조화 복제 알고리즘](https://html.spec.whatwg.org/multipage/structured-data.html#structuredserializeinternal)은 복사 대상에서 함수나 DOM 노드를 만나면 `DataCloneError`를 던집니다. 타입이 유지되는 경우에도 모든 상태가 보존되는 것은 아닙니다. 예를 들어 `RegExp`는 복사하지만 검색 위치인 `lastIndex`는 보존하지 않습니다.
 
-- **깊은 복사**: 객체 내부의 중첩된 객체까지 모두 새롭게 복사합니다
-- **다양한 타입 지원**: `Date`, `RegExp`, `Map`, `Set`, `ArrayBuffer`, `ImageData` 등 내장 객체 타입과 사용자 정의 객체도 지원합니다
-- **별도 라이브러리 불필요**: 브라우저와 Node.js에 내장되어 있습니다
+## JSON으로 보낼 데이터
 
-**단점**:
-
-- 복사할 수 없는 데이터 타입(예: `Function`)을 만나면 예외를 발생시킵니다
-
-## lodash cloneDeep
-
-`_.cloneDeep()`은 lodash 라이브러리의 깊은 복사 함수입니다. lodash는 JavaScript의 대표적인 유틸리티 라이브러리로, 광범위한 데이터 조작 기능을 제공합니다.
-
-```javascript
-import _ from "lodash"; // ⚠️ 71.5K (gzipped: 25.3K) 높은 용량
-
-const original = {
-  name: "Test Object",
-  date: new Date(),
-  nested: {
-    count: 5,
-    flags: new Set([true, false]),
-  },
-};
-
-const cloned = _.cloneDeep(original);
-
-console.log(cloned);
-// { name: 'Test Object', date: Date 객체, nested: { count: 5, flags: Set {} } }
-```
-
-**장점**:
-
-- **광범위한 호환성**: 오래된 브라우저에서도 사용할 수 있습니다
-- **사용자 정의 가능**: 복사 과정에서 특정 동작을 사용자가 정의할 수 있습니다
-
-**단점**:
-
-- 일반적으로 `structuredClone`보다 속도가 느립니다
-- 라이브러리를 추가로 설치해야 합니다 (번들 크기 증가)
-
-## JSON.parse(JSON.stringify())
-
-객체를 JSON 형식으로 직렬화한 다음 다시 객체로 변환하는 방식입니다. 가장 오래된 깊은 복사 트릭이기도 합니다.
+[`JSON.parse(JSON.stringify(value))`](https://tc39.es/ecma262/multipage/structured-data.html#sec-json.stringify)는 값을 JSON 문자열로 바꾼 뒤 다시 읽습니다. API로 보내거나 파일에 저장할 값이 JSON으로 어떻게 바뀌는지 확인할 때 유용합니다.
 
 ```javascript
 const original = {
-  name: "Test Object",
-  date: new Date(),
-  nested: {
-    count: 5,
-    array: [1, 2, 3],
-  },
+  savedAt: new Date("2024-01-01T00:00:00Z"),
+  labels: new Set(["draft"]),
 };
 
-const cloned = JSON.parse(JSON.stringify(original));
-
-console.log(cloned);
-// { name: 'Test Object', date: '2021-01-01T12:00:00.000Z', nested: { count: 5, array: [1, 2, 3] } }
+const parsed = JSON.parse(JSON.stringify(original));
+console.log(typeof parsed.savedAt, parsed.savedAt);
+// string 2024-01-01T00:00:00.000Z
+console.log(parsed.labels); // {}
 ```
 
-**장점**:
+별도의 변환 규칙 없이 `Map`과 `Set`을 직렬화하면 보통 `{}`가 됩니다. 함수와 `undefined`는 객체 속성에서 빠지고 배열에서는 `null`이 됩니다. 순환 참조나 `BigInt`가 있으면 기본 설정의 `JSON.stringify()`는 `TypeError`를 던집니다.
 
-- **간단한 구현**: 별도의 라이브러리나 함수 없이 사용할 수 있습니다
-- **널리 사용되는 방법**: 모든 JavaScript 환경에서 지원됩니다
+## 함수 참조와 클래스 인스턴스
 
-**단점**:
+[`_.cloneDeep()`](https://lodash.com/docs/4.18.1#cloneDeep)은 `Date`, `Map`, `Set`과 순환 참조를 처리합니다. 다만 [Lodash 4.18.1 구현](https://github.com/lodash/lodash/blob/4.18.1/lodash.js#L2665-L2742)에서는 `Map`의 값은 재귀적으로 복사하지만 객체 키는 원본 참조를 그대로 씁니다. `structuredClone()`은 키도 복사하므로, 복사본을 원본의 객체 키로 조회해야 한다면 이 차이가 중요합니다.
 
-- `Date`, `RegExp`, `Function`, `Map`, `Set` 등을 복사할 수 없습니다 (`Date`는 문자열로 변환됨)
-- 큰 객체를 다룰 때 성능이 저하될 수 있습니다
+일반적인 사용자 정의 인스턴스를 복사할 때 `structuredClone()`과 JSON 변환 결과에는 클래스의 프로토타입이 남지 않습니다. Lodash는 아래와 같은 인스턴스의 프로토타입을 유지하고, 객체 속성으로 들어 있는 함수는 원본과 참조를 공유합니다.
 
-## 한눈에 비교
+예제와 같은 버전을 쓰려면 `npm install lodash@4.18.1`로 설치한 뒤 아래 코드를 `.mjs` 파일로 저장해 Node.js에서 실행합니다. `structuredClone()`은 [Node.js 17부터](https://nodejs.org/api/globals.html#structuredclonevalue-options) 제공됩니다. 브라우저에서는 [호환성 표](https://developer.mozilla.org/en-US/docs/Web/API/Window/structuredClone#browser_compatibility)를 확인합니다.
 
-| 항목 | structuredClone | lodash cloneDeep | JSON.parse/stringify |
-|------|:-:|:-:|:-:|
-| 속도 | 빠름 | 보통 | 빠르지만 큰 객체에선 느림 |
-| Date, Map, Set 지원 | ✓ | ✓ | ✕ |
-| Function 복사 | ✕ | ✕ | ✕ |
-| 외부 라이브러리 | 불필요 | 필요 | 불필요 |
-| 브라우저 호환성 | 모던 브라우저 | 모든 환경 | 모든 환경 |
+```javascript
+import lodash from "lodash";
 
-## 결론
+class Counter {
+  count = 1;
+  read() {
+    return this.count;
+  }
+}
 
-다른 복사 방법들도 있지만, 가볍고 깊은 복사가 가능한 `structuredClone`을 사용하여 보다 쉽게 데이터를 복사하고 사용해 보세요. 별도 설치가 필요 없고, 대부분의 데이터 타입을 안전하게 복사합니다.
+const counter = new Counter();
+const data = { counter, onSave: () => counter.read() };
+const copy = lodash.cloneDeep(data);
 
-오래된 브라우저를 지원해야 하거나 커스텀 복사 로직이 필요한 경우에만 lodash를 고려하면 됩니다.
-test
+console.log(structuredClone(counter) instanceof Counter); // false
+console.log(JSON.parse(JSON.stringify(counter)) instanceof Counter); // false
+console.log(copy.counter instanceof Counter); // true
+console.log(copy.onSave === data.onSave); // true
+console.log(copy.onSave()); // 1
+counter.count = 2;
+console.log(copy.counter.read(), copy.onSave()); // 1 2
+
+try {
+  structuredClone(data);
+} catch (error) {
+  console.log(error.name); // DataCloneError
+}
+```
+
+`copy.onSave`는 여전히 원본 `counter`를 참조합니다. 또한 Lodash가 프로토타입을 유지하더라도 생성자를 다시 실행하거나 `#private` 필드를 복사하지는 않습니다. 생성자로 초기화한 비공개 상태까지 필요하다면 클래스가 직접 새 인스턴스를 만드는 복사 메서드를 두는 편이 명확합니다.
+
+## 버퍼를 복사할지 넘길지
+
+일반 `ArrayBuffer`를 `structuredClone()`으로 복사하면 원본도 계속 사용할 수 있습니다. 반면 `transfer`로 버퍼를 넘기면 원본 버퍼가 분리되어 원본 쪽에서는 더 이상 그 데이터를 읽거나 쓸 수 없습니다.
+
+```javascript
+const bytes = new Uint8Array([7, 9]);
+const copied = structuredClone(bytes);
+console.log(bytes.byteLength, copied[0]); // 2 7
+
+const moved = structuredClone(bytes, { transfer: [bytes.buffer] });
+console.log(bytes.byteLength, moved[0]); // 0 7
+```
+
+`Uint8Array` 자체가 아니라 그 아래의 `ArrayBuffer`를 `transfer`에 넣습니다. JSON 변환과 Lodash `cloneDeep`에는 원본 버퍼를 분리하고 소유권을 넘기는 옵션이 없습니다. [전송 가능한 값](https://html.spec.whatwg.org/multipage/structured-data.html#transferable-objects)인지 확인하고, 원본을 계속 써야 한다면 `transfer`를 생략합니다.

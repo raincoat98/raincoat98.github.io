@@ -1,200 +1,109 @@
 ---
 categories: [JavaScript]
-title: es-toolkit 완전 정리
-description: lodash 대안 es-toolkit 주요 기능과 실전 사용법. lodash 대비 번들 사이즈·성능 비교, chunk·cloneDeep·debounce 등 자주 쓰는 함수를 정리합니다.
+title: es-toolkit이 필요한 경우
+description: 기본 JavaScript와 es-toolkit으로 여러 기준 정렬, 깊은 복사, 검색 입력 처리를 구현하는 방법을 비교합니다.
 created: 2024-09-02
 tags: [JavaScript|orange, es-toolkit|teal, lodash|teal, 유틸리티|orange]
 platform: Browser / Node.js
 readingTime: 5
 ---
 
-# es-toolkit 완전 정리
+상품 목록을 가격순으로 보여 주는 데는 배열 메서드 하나면 충분합니다. 카테고리순으로 정렬한 뒤 같은 카테고리에서는 재고가 많은 상품을 먼저 보여 주거나, 입력이 멈춘 뒤 마지막 검색어만 처리하려면 조건이 더 필요합니다. es-toolkit은 정렬 조건이나 호출 시점을 직접 관리하는 코드가 반복될 때 쓸 수 있는 유틸리티 라이브러리입니다.
 
-[[toc]]
+## 기본 기능으로 충분한 경우
 
-es-toolkit은 JavaScript 개발자가 자주 사용하는 다양한 함수들을 현대적으로 구현한 유틸리티 라이브러리입니다.
-lodash와 같은 유사한 기능을 제공하지만, 더 작은 번들 사이즈와 더 빠른 성능을 목표로 설계되었습니다.
-이는 프로젝트의 효율성과 성능을 향상시키고자 하는 개발자들에게 훌륭한 대안이 될 수 있습니다.
+가격처럼 숫자 기준이 하나라면 [`toSorted()`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/toSorted)에 비교 함수를 넘깁니다. 숫자 비교 함수를 지정하면 문자열 순서로 정렬하는 기본 동작을 피할 수 있습니다. `sort()`와 달리 `toSorted()`는 원본 배열을 바꾸지 않습니다.
 
-**기존 프로젝트에서의 문제점**
+```javascript
+const prices = [20, 3, 12];
 
-기존 프로젝트에서 lodash를 사용했지만, 사용하는 기능에 비해 라이브러리 용량이 크다고 느껴 대안을 찾던 중 es-toolkit을 발견하게 되었습니다.
-
-## 설치 방법
-
-Node.js  
-es-toolkit은 Node.js 18 또는 이후 버전을 지원해요.<br>
-es-toolkit을 설치하기 위해서는 아래 명령어를 사용해주세요.
-
-::: code-group
-
-```sh [npm]
-npm install es-toolkit
+console.log(prices.toSorted((a, b) => a - b)); // [3, 12, 20]
+console.log(prices); // [20, 3, 12]
 ```
 
-```sh [pnpm]
-pnpm add es-toolkit
+대상 런타임에 `toSorted()`가 없다면 이처럼 빈 슬롯이 없는 배열에서는 `[...prices].sort((a, b) => a - b)`로 복사본을 정렬할 수 있습니다. 값이 `null`인지 `undefined`인지만 확인한다면 `isNil`을 가져오는 대신 `value === null || value === undefined`로 조건을 바로 표현할 수 있습니다.
+
+## 설치와 실행 환경
+
+예제는 npm의 `es-toolkit` 1.x를 사용합니다. 아래 명령으로 설치하고, `import`가 있는 예제는 각각 `.mjs` 파일에 저장해 `node 파일이름.mjs`로 실행합니다.
+
+```sh
+npm install es-toolkit@1
 ```
 
-```sh [yarn]
-yarn add es-toolkit
-```
+[공식 설치 문서](https://es-toolkit.dev/usage.html)에 따르면 Node.js 18 이상을 지원합니다. 이는 패키지의 지원 범위이며, 위의 `toSorted()` 같은 내장 메서드의 지원 범위와는 별개입니다. 새 프로젝트에서는 지원 중인 Node.js LTS를 사용하고, 기존 프로젝트에서는 잠금 파일에 기록된 패키지 버전과 대상 브라우저를 기준으로 지원 여부를 확인합니다.
 
-:::
+## 여러 기준으로 정렬하기
 
-## 자주 사용하는 기능 및 메서드
+모든 기준을 오름차순으로 적용하려면 [`sortBy`](https://es-toolkit.dev/reference/array/sortBy.html)를 사용합니다. 기준마다 방향이 다르면 [`orderBy`](https://es-toolkit.dev/reference/array/orderBy.html)에 기준과 방향을 나란히 넘깁니다. 두 함수 모두 앞의 기준이 같은 항목에만 다음 기준을 적용합니다.
 
-### 1. orderBy
+```javascript
+import { orderBy, sortBy } from "es-toolkit";
 
-orderBy는 여러 속성과 해당 순서 방향에 따라 객체 배열을 정렬하는 함수입니다.<br>
-주어진 조건(criteria)과 지정한 순서 방향(orders)에 따라 배열을 정렬합니다.<br>
-
-조건이 프로퍼티 이름이면, 해당하는 프로퍼티 값에 따라 정렬합니다.<br>
-조건이 함수이면, 함수가 반환하는 값에 따라 정렬합니다.<br>
-배열은 지정된 순서에 따라 오름차순(asc) 또는 내림차순(desc)으로 정렬됩니다.<br>
-조건에 따라 두 요소의 값이 같으면, 다음 조건으로 정렬됩니다.
-
-사용법:
-
-```typescript
-import { orderBy } from "es-toolkit/array";
-
-const users = [
-  { user: "fred", age: 48 },
-  { user: "barney", age: 34 },
-  { user: "fred", age: 40 },
-  { user: "barney", age: 36 },
+const products = [
+  { name: "pencil", category: "office", stock: 4 },
+  { name: "mug", category: "kitchen", stock: 8 },
+  { name: "notebook", category: "office", stock: 12 },
 ];
 
-// 'user'를 오름차순으로, 'age'를 내림차순으로 정렬
-const result = orderBy(users, [(obj) => obj.user, "age"], ["asc", "desc"]);
-console.log(result);
-// 출력:
-// [
-// { user: 'barney', age: 36 },
-// { user: 'barney', age: 34 },
-// { user: 'fred', age: 48 },
-// { user: 'fred', age: 40 }
-// ]
-```
-
-### 2. sortBy
-
-sortBy는 주어진 조건에 따라 객체로 이루어진 배열을 정렬하는 함수입니다.<br>
-기본적으로 배열은 오름차순으로 정렬되며,<br>
-조건에 따라 두 요소의 값이 같으면 다음 조건을 적용해 정렬합니다.
-
-- 사용법
-
-```typescript
-import { sortBy } from "es-toolkit/array";
-
-const users = [
-  { user: "foo", age: 24 },
-  { user: "bar", age: 7 },
-  { user: "foo", age: 8 },
-  { user: "bar", age: 29 },
-];
-
-// 프로퍼티 이름으로 정렬
-const sortedUsers = sortBy(users, ["user", "age"]);
-console.log(sortedUsers);
-// 출력: [
-// { user: 'bar', age: 7 },
-//  { user: 'bar', age: 29 },
-//  { user: 'foo', age: 8 },
-//  { user: 'foo', age: 24 }
-// ]
-```
-
-### 3. isNil
-
-isNil은 주어진 값이 null이나 undefined인지 확인하는 함수입니다.<br>
-이 함수는 TypeScript의 타입 가드로 사용할 수 있어,<br>
-주어진 값을 null이나 undefined 타입으로 좁히는 데 유용합니다.
-
-- 사용법
-
-```typescript
-import { isNil } from "es-toolkit/predicate";
-
-const value1 = null;
-const value2 = undefined;
-const value3 = 42;
-
-console.log(isNil(value1)); // true
-console.log(isNil(value2)); // true
-console.log(isNil(value3)); // false
-```
-
-### 4. cloneDeep
-
-cloneDeep은 주어진 객체를 깊은 복사하는 함수입니다.<br>
-이 함수는 객체 내 중첩된 객체나 배열까지도 재귀적으로 복사하여 새로운 메모리 주소에 할당합니다.<br>
-lodash의 cloneDeep과 동일한 기능을 제공합니다.
-
-- 사용법
-
-```typescript
-import { cloneDeep } from "es-toolkit/object";
-
-const original = { a: { b: { c: "deep" } }, d: [1, 2, { e: "nested" }] };
-const cloned = cloneDeep(original);
-
-console.log(cloned); // { a: { b: { c: 'deep' } }, d: [1, 2, { e: 'nested' }] }
-console.log(original !== cloned); // true
-```
-
-### 5. debounce
-
-debounce는 제공된 함수 호출을 지연시키는 debounce된 함수를 생성하는 함수입니다.<br>
-debounce된 함수는 마지막 호출 후 지정된 시간(debounceMs)이 경과해야 호출됩니다.<br>
-또한, 대기 중인 실행을 취소할 수 있는 cancel 메서드를 포함합니다.
-
-사용법:
-
-```typescript
-import { debounce } from "es-toolkit/function";
-
-const debouncedFunction = debounce(() => {
-  console.log("실행됨");
-}, 1000);
-
-// 1초 안에 다시 호출되지 않으면, '실행됨'이 로깅됩니다.
-debouncedFunction();
-
-// 이전 호출이 취소되었으므로, 아무것도 로깅되지 않습니다.
-debouncedFunction.cancel();
-```
-
-AbortSignal 사용 예시:
-
-```typescript
-const controller = new AbortController();
-const signal = controller.signal;
-
-const debouncedWithSignalFunction = debounce(
-  () => {
-    console.log("실행됨");
-  },
-  1000,
-  { signal }
+const byStockAscending = sortBy(products, ["category", "stock"]);
+const byStockDescending = orderBy(
+  products,
+  ["category", "stock"],
+  ["asc", "desc"],
 );
 
-// 1초 안에 다시 호출되지 않으면, '실행됨'이 로깅됩니다.
-debouncedWithSignalFunction();
-
-// debounce 함수 호출을 취소합니다.
-controller.abort();
+console.log(byStockAscending.map(({ name }) => name));
+// ["mug", "pencil", "notebook"]
+console.log(byStockDescending.map(({ name }) => name));
+// ["mug", "notebook", "pencil"]
 ```
 
-## 주요특징
+두 결과 모두 카테고리 순서는 같습니다. 같은 카테고리에 속한 `pencil`과 `notebook`의 순서만 바뀝니다. 기준으로 속성 이름이나 값을 계산하는 함수를 넣을 수 있습니다. 정렬 결과는 새 배열이지만 각 상품 객체는 원본과 공유합니다.
 
-- **최대 97% 더 작은 번들 사이즈**: lodash와 같은 유사 라이브러리와 비교했을 때, es-toolkit은 더 작은 번들 사이즈를 제공합니다.
-- **2~3배 더 빠른 성능**: 최신 JavaScript API를 활용하여 더 빠른 속도로 동작합니다.
-- **견고한 TypeScript 타입 지원**: 모든 함수는 TypeScript 타입을 내장하여 타입 안정성과 개발자 경험을 향상시킵니다.
-- **100% 테스트 커버리지**: 높은 신뢰성을 보장하기 위해 전체 코드베이스에 대해 100% 테스트 커버리지를 목표로 합니다.
+## 중첩된 데이터 복사하기
 
-es-toolkit은 성능과 번들 크기 면에서 더 나은 대안을 찾고자 하는 개발자들에게 적합한 선택입니다.
-<br>최신 JavaScript 환경과 TypeScript 지원을 중요시하는 프로젝트에서 es-toolkit을 사용하면<br>
-보다 효율적이고 깔끔한 코드를 작성할 수 있습니다.
+편집 화면에서 설정을 임시로 바꿀 때 `{ ...settings }`로만 복사하면 중첩된 객체는 원본과 공유합니다. 바꿀 경로가 정해져 있다면 그 경로만 복사하고, 여러 경로를 독립적으로 편집해야 한다면 깊은 복사를 고려합니다. 값이 모두 [구조화 복제 대상](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Structured_clone_algorithm#supported_types)이고 실행 환경이 지원한다면 `structuredClone()`으로 충분합니다.
+
+[`cloneDeep`](https://es-toolkit.dev/reference/object/cloneDeep.html)은 중첩 데이터를 복사하면서 함수 속성을 기존 참조로 남길 수 있습니다. 다음처럼 설정 값과 콜백을 함께 들고 있고 콜백을 의도적으로 공유할 때 두 동작을 확인할 수 있습니다.
+
+```javascript
+import { cloneDeep } from "es-toolkit";
+
+const settings = {
+  filters: { inStock: true },
+  format: (name) => name.toUpperCase(),
+};
+
+const draft = cloneDeep(settings);
+draft.filters.inStock = false;
+
+console.log(settings.filters.inStock); // true
+console.log(draft.format === settings.format); // true
+```
+
+콜백과 콜백이 참조하는 상태까지 분리되는 것은 아닙니다. 데이터만 복사하면 되는 경우에는 콜백을 설정 데이터와 따로 관리하는 편이 복사 범위를 명확히 드러냅니다.
+
+## 마지막 검색어만 처리하고 예약 취소하기
+
+검색창에서 글자가 바뀔 때마다 요청을 보내면 입력 중간의 검색어까지 처리합니다. 한 번 실행을 미루는 데는 `setTimeout()`이면 되지만, 연속 입력에서는 이전 예약을 지우고 마지막 인자를 남겨야 합니다. [`debounce`](https://es-toolkit.dev/reference/function/debounce.html)는 기본 설정에서 마지막 호출 후 지정한 시간이 지나면 그 인자로 한 번 실행합니다.
+
+```javascript
+import { debounce } from "es-toolkit";
+
+const search = debounce((query) => console.log(query), 200);
+
+search("자");
+search("자바");
+await new Promise((resolve) => setTimeout(resolve, 250));
+
+search("취소할 검색어");
+search.cancel();
+await new Promise((resolve) => setTimeout(resolve, 250));
+```
+
+콘솔에는 `자바`만 출력됩니다. 화면이 닫힐 때는 입력 리스너를 제거하고 `cancel()`을 호출해 남은 예약도 지웁니다. 라이브러리의 `signal` 옵션으로도 예약을 취소할 수 있습니다. 둘 다 이미 시작된 요청까지 중단하지는 않으므로, 요청도 중단해야 한다면 `fetch()`에 별도로 취소 신호를 연결합니다.
+
+## Lodash에서 옮길 때 확인할 것
+
+일반 `es-toolkit`과 `es-toolkit/compat`는 구분합니다. 예를 들어 일반 `es-toolkit`의 `debounce`는 실행 시점을 `edges`로 지정하며, [Lodash `debounce`](https://lodash.com/docs/#debounce)의 `maxWait` 옵션을 받지 않습니다. 기존 Lodash 호출을 유지해야 한다면 [호환 모드 문서](https://es-toolkit.dev/compat/intro.html)에서 지원 범위를 확인하고, 사용 중인 옵션과 경계값에 대한 동작을 확인한 뒤 import를 바꿉니다.
