@@ -1,105 +1,81 @@
 ---
 categories: [Vue]
-title: Vue Composition API 사용법
-description: Vue 3에서 할 일 목록을 만들며 상태와 계산값을 구분하고, 반복되는 검색 로직을 composable로 분리합니다.
+title: Vue Composition API 입문
+description: 할 일 목록에서 원본 상태와 화면에 표시할 값을 구분하고, 필터를 composable로 분리하는 기준을 설명합니다.
 created: 2024-04-12
 tags: [Vue|green, Composition API|green, Composable|purple]
 platform: Vue 3
-readingTime: 4
+readingTime: 3
 ---
 
-할 일 목록에 검색 기능을 붙이면 원본 목록, 검색어, 검색 결과가 생깁니다. 검색 결과까지 별도 상태에 저장하면 검색어가 바뀔 때뿐 아니라 할 일을 추가하거나 삭제할 때도 결과를 갱신해야 합니다. 한 곳에서 갱신을 빠뜨리면 화면에 이전 목록이 남을 수 있습니다.
+할 일 목록에서 `미완료만 보기`를 켜면 항목을 완료하는 순간 그 항목이 화면에서 빠져야 합니다. 전체 목록과 미완료 목록을 각각 저장하면, 완료 상태를 바꿀 때 목록 두 개를 맞춰야 합니다. 이 화면에서는 전체 목록과 필터 설정만 저장하고, 표시할 항목은 두 값으로 계산합니다.
 
-이 예제에서는 원본과 사용자 입력만 상태로 저장합니다. 화면에 보이는 목록은 그 상태에서 계산하고, 같은 검색 동작이 다른 화면에도 필요해질 때만 별도 함수로 분리합니다.
+## 상태를 바꾸는 코드와 화면에 보여 줄 값을 구분합니다
 
-## 한 기능에 필요한 코드를 가까이 둡니다
+[Composition API](https://vuejs.org/guide/extras/composition-api-faq.html)는 `ref()`와 `computed()` 같은 함수를 조합해 컴포넌트의 로직을 작성하는 방식입니다. Options API는 상태를 `data`에, 계산값을 `computed`에, 동작을 `methods`에 둡니다. Composition API에서는 필터 설정과 결과 계산을 가까이 두고, 할 일의 완료 처리와 따로 읽을 수 있습니다.
 
-[Composition API](https://vuejs.org/guide/extras/composition-api-faq.html)는 `ref()` 같은 함수를 조합해 Vue 컴포넌트를 작성하는 방식입니다. Options API에서는 데이터, 계산값, 메서드를 각각 `data`, `computed`, `methods`에 둡니다. Composition API에서는 검색어와 검색 결과를 서로 가까이 둘 수 있고, 목록을 추가하는 동작은 입력 상태 옆에 둘 수 있습니다. 어느 선언이 앞에 와야 한다는 규칙보다, 한 동작을 바꿀 때 함께 읽어야 하는 코드가 어디에 있는지를 기준으로 배치합니다.
-
-## 검색 결과는 저장하지 않고 계산합니다
-
-Vue 3 프로젝트의 `App.vue`에서 실행할 수 있는 예제입니다. `todos`는 원본 목록이고, `query`와 `newTitle`은 각각 검색어와 새 할 일의 제목입니다. `visibleTodos`는 원본 목록과 검색어에 따라 결정되므로 `computed()`로 선언합니다.
+Vue 3 프로젝트의 `App.vue`에 아래 예제를 넣습니다. 실제로 저장하는 값은 원본 목록과 체크박스 상태입니다. `visibleTodos`는 두 값으로 정해지므로 새 상태가 아니라 계산값으로 둡니다.
 
 ```vue
 <script setup>
 import { computed, ref } from 'vue'
 
 const todos = ref([
-  { id: 1, title: 'Vue 문서 읽기' },
-  { id: 2, title: '컴포넌트 분리하기' },
+  { id: 1, title: 'Vue 문서 읽기', done: false },
+  { id: 2, title: '개발 서버 실행하기', done: true },
 ])
-let nextId = 3
 
-const query = ref('')
-const visibleTodos = computed(() => {
-  const keyword = query.value.trim().toLowerCase()
-  return todos.value.filter((todo) => todo.title.toLowerCase().includes(keyword))
-})
-
-const newTitle = ref('')
-
-function addTodo() {
-  const title = newTitle.value.trim()
-  if (!title) return
-
-  todos.value.push({ id: nextId++, title })
-  newTitle.value = ''
-}
+const onlyOpen = ref(false)
+const visibleTodos = computed(() =>
+  onlyOpen.value ? todos.value.filter((todo) => !todo.done) : todos.value,
+)
 </script>
 
 <template>
   <label>
-    할 일 검색
-    <input v-model="query" type="search">
+    <input v-model="onlyOpen" type="checkbox">
+    미완료만 보기
   </label>
 
-  <form @submit.prevent="addTodo">
-    <label>
-      새 할 일
-      <input v-model="newTitle">
-    </label>
-    <button type="submit">추가</button>
-  </form>
-
-  <p>검색 결과 {{ visibleTodos.length }}개</p>
   <ul>
-    <li v-for="todo in visibleTodos" :key="todo.id">{{ todo.title }}</li>
+    <li v-for="todo in visibleTodos" :key="todo.id">
+      <label>
+        <input v-model="todo.done" type="checkbox">
+        {{ todo.title }}
+      </label>
+    </li>
   </ul>
+  <p v-if="visibleTodos.length === 0">표시할 할 일이 없습니다.</p>
 </template>
 ```
 
-[`<script setup>`](https://vuejs.org/api/sfc-script-setup.html)의 최상위에서 선언한 값은 템플릿에서 바로 쓸 수 있습니다. 스크립트에서는 `query.value`로 읽지만, 템플릿의 `v-model="query"`에는 `.value`를 붙이지 않습니다.
+`미완료만 보기`를 켜면 `Vue 문서 읽기`만 남습니다. 이 항목을 완료하면 빈 목록 안내가 표시됩니다. 필터를 끄면 두 항목 모두 완료된 상태로 나타납니다. [`computed()`](https://vuejs.org/guide/essentials/computed.html)가 원본에서 결과를 계산하기 때문에 완료 처리에서 목록을 따로 수정할 필요가 없습니다.
 
-`vue`로 검색한 상태에서 `Vue 예제 만들기`를 추가하면 결과가 두 건이 됩니다. 검색어를 지우면 전체 세 건이 보입니다. [`computed()`](https://vuejs.org/guide/essentials/computed.html)는 원본 목록이나 검색어가 바뀌면 새 결과를 계산하므로 `addTodo()`에서 검색 결과를 따로 갱신할 필요가 없습니다.
+`<script setup>`에서는 `onlyOpen.value`처럼 값을 꺼내지만, 템플릿에서는 최상위에 선언한 ref의 `.value`를 Vue가 꺼내 줍니다. 저장이나 API 요청처럼 상태가 바뀐 뒤 해야 할 작업이 생기면 [`watch()`](https://vuejs.org/guide/essentials/watchers.html)를 검토합니다. 이 예제처럼 화면에 필요한 값만 계산할 때는 `computed()`면 충분합니다.
 
-[`watch()`](https://vuejs.org/guide/essentials/watchers.html)는 상태가 바뀔 때 저장소에 쓰거나 서버에 요청을 보내는 동작에 사용합니다. 이 예제의 검색은 이미 가진 목록에서 값을 계산하는 작업이라 `watch()`가 필요하지 않습니다. 버튼을 눌렀을 때만 일어나는 동작도 `watch()`로 우회하지 않고 이벤트 처리 함수에 둡니다.
+## 같은 필터를 여러 화면에서 쓸 때 분리합니다
 
-## 같은 검색 동작을 다른 화면에서도 쓸 때 분리합니다
+여러 화면에서 같은 기준으로 완료 항목을 걸러야 한다면 필터 설정과 계산을 한 함수로 모읍니다. Vue의 반응형 상태와 관련 동작을 묶은 이런 함수를 [composable](https://vuejs.org/guide/reusability/composables.html)이라고 합니다.
 
-할 일 목록과 완료한 일 목록이 같은 검색 규칙을 쓴다면, 검색어와 결과 계산을 [composable](https://vuejs.org/guide/reusability/composables.html)로 옮길 수 있습니다. Composable은 반응형 상태와 그 상태에 관련된 동작을 재사용하는 함수입니다. 할 일 추가는 화면에 남겨 두고 검색에 필요한 원본 목록만 인자로 받습니다.
-
-`App.vue` 옆에 `useTodoFilter.js`를 만듭니다.
+`App.vue` 옆에 `useOpenTodos.js`를 만듭니다. 함수는 원본 배열이 아니라 원본을 담은 ref를 받습니다. 그래야 목록의 항목을 변경할 때뿐 아니라 API 응답으로 배열을 교체할 때도 새 값을 읽을 수 있습니다.
 
 ```js
 import { computed, ref } from 'vue'
 
-export function useTodoFilter(todos) {
-  const query = ref('')
-  const visibleTodos = computed(() => {
-    const keyword = query.value.trim().toLowerCase()
-    return todos.value.filter((todo) => todo.title.toLowerCase().includes(keyword))
-  })
+export function useOpenTodos(todos) {
+  const onlyOpen = ref(false)
+  const visibleTodos = computed(() =>
+    onlyOpen.value ? todos.value.filter((todo) => !todo.done) : todos.value,
+  )
 
-  return { query, visibleTodos }
+  return { onlyOpen, visibleTodos }
 }
 ```
 
-`App.vue`에서 `computed` 임포트를 빼고 `import { useTodoFilter } from './useTodoFilter.js'`를 추가합니다. 기존 `query`와 `visibleTodos` 선언은 다음 한 줄로 바꿉니다. 템플릿과 `addTodo()`는 그대로 둡니다.
+`App.vue`에서 Vue의 `computed` 임포트를 제거하고 `import { useOpenTodos } from './useOpenTodos.js'`를 추가합니다. `onlyOpen`과 `visibleTodos` 선언은 아래 한 줄로 바꾸고 템플릿은 그대로 둡니다.
 
 ```js
-const { query, visibleTodos } = useTodoFilter(todos)
+const { onlyOpen, visibleTodos } = useOpenTodos(todos)
 ```
 
-`todos.value` 대신 `todos`를 전달하므로 원본 배열을 통째로 교체해도 검색 결과가 갱신됩니다. `query`는 함수 안에서 만들기 때문에 같은 목록으로 함수를 두 번 호출해도 두 검색어는 서로 영향을 주지 않습니다.
-
-검색을 한 화면에서만 쓴다면 컴포넌트 안에 두는 편이 읽기 쉽습니다. 두 화면에서 같은 검색 규칙을 관리해야 할 때 분리하면, 규칙을 바꿀 곳은 한 파일로 줄고 화면마다 원본 목록과 입력 상태는 독립적으로 유지할 수 있습니다.
+화면이 두 곳이어도 각 호출에서 `onlyOpen`을 따로 만들기 때문에 한쪽의 체크박스가 다른 쪽을 바꾸지 않습니다. 반대로 필터 설정을 여러 화면에서 함께 유지해야 한다면 이 함수 안에 둘 상태가 아닙니다. 상태를 누가 소유해야 하는지 먼저 정한 뒤 분리할 범위를 고릅니다.

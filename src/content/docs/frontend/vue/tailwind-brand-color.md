@@ -1,61 +1,61 @@
 ---
 categories: [Vue]
-title: Tailwind CSS 커스텀 색상(브랜드 컬러) 추가하기
-description: Tailwind CSS 설정 파일에 브랜드 컬러를 추가하고 prefix로 클래스 충돌을 방지하는 방법. extend와 colors 설정으로 디자인 시스템을 구축합니다.
+title: Tailwind CSS 브랜드 색상
+description: Tailwind CSS 3의 기본 팔레트를 유지하면서 브랜드 보라색을 추가하고 접두어로 Quasar의 색상 클래스와 구분합니다.
 created: 2024-04-12
-tags: [Vue|green, TailwindCSS|teal, 브랜드 컬러|purple, 디자인 시스템|purple]
-platform: Vue 3 + TailwindCSS
-readingTime: 3
+tags: [Vue|green, Tailwind CSS|teal, 브랜드 색상|purple]
+platform: Vue 3 + Tailwind CSS 3.4.17
+readingTime: 2
 ---
 
-# Tailwind CSS 커스텀 색상(브랜드 컬러) 추가하기
+버튼 배경과 마우스를 올렸을 때의 색을 화면마다 직접 적으면, 브랜드 색이 바뀔 때 여러 컴포넌트를 수정해야 합니다. 기본색과 강조색을 Tailwind 설정에 모아 두면 화면에서는 색상 값 대신 `primary`와 단계 이름을 사용합니다.
 
-## 1. Tailwind 설정 파일 수정하기
+## 기본 팔레트에 브랜드 색상 추가하기
 
-Tailwind CSS의 설정 파일(`tailwind.config.js`)을 수정하여 프로젝트 전체에서 사용할 브랜드 컬러를 지정합니다. 다음은 브랜드 컬러로 `primary`를 설정하는 예시입니다.
+[PostCSS로 연결한 Tailwind CSS](https://v3.tailwindcss.com/docs/installation/using-postcss) `3.4.17`을 기준으로 합니다. 프로젝트 루트의 `tailwind.config.cjs`에서 [`theme.extend.colors`](https://v3.tailwindcss.com/docs/customizing-colors#adding-additional-colors)에 색을 추가합니다. `theme.colors`를 직접 지정하면 기본 팔레트를 대체하지만, `extend.colors`를 사용하면 `white`처럼 기존에 쓰던 색도 남습니다.
 
-```javascript
-export default {
-  darkMode: "class",
-  prefix: "tw-", // Tailwind 클래스에 'tw-' 접두어 추가
+```js
+module.exports = {
   content: ["./index.html", "./src/**/*.{vue,js,ts,jsx,tsx}"],
+  prefix: "tw-",
+  corePlugins: { preflight: false },
   theme: {
     extend: {
       colors: {
         primary: {
-          DEFAULT: "#6F61C0", // 기본 primary 색상
-          50: "#F3F2FA", // 가장 밝은 톤
+          DEFAULT: "#6F61C0",
+          50: "#F3F2FA",
           100: "#E1DCF6",
           200: "#C4BAED",
           300: "#A797E4",
           400: "#8A74DB",
-          500: "#6F61C0", // 기본 톤
+          500: "#6F61C0",
           600: "#564DA9",
           700: "#3D3981",
           800: "#272559",
-          900: "#0F1131", // 가장 어두운 톤
+          900: "#0F1131",
         },
       },
     },
   },
-  plugins: [],
 };
 ```
 
-## 2. 접두어(prefix) 사용하기
+이 설정에서 `tw-bg-primary`와 `tw-bg-primary-500`은 같은 색을 사용합니다. 일반 버튼에는 `DEFAULT`에 해당하는 `tw-bg-primary`를 쓰고, 색상 단계를 직접 고를 때는 `tw-bg-primary-600`처럼 번호를 붙입니다.
 
-`prefix: "tw-"` 설정을 통해 모든 Tailwind CSS 클래스에 `tw-` 접두어가 추가됩니다. 이 접두어는 Tailwind CSS의 클래스와 다른 CSS 프레임워크나 스타일 시트 간의 이름 충돌을 방지하는데 유용합니다.
+## 접두어가 붙은 클래스 확인하기
 
-예를 들어, Tailwind의 텍스트 색상 클래스 `text-blue-500`는 `tw-text-blue-500`로 변경됩니다. 이렇게 접두어를 사용하면 클래스명이 길어지는 단점이 있지만, 스타일 충돌을 효과적으로 예방할 수 있습니다.
-
-## 3. CSS에서 Tailwind 클래스 사용하기
-
-접두어를 설정한 후, HTML이나 Vue, React 등의 컴포넌트에서 Tailwind 클래스를 사용할 때는 접두어를 포함하여 클래스를 지정해야 합니다.
+Quasar와 함께 쓰면 `bg-primary`가 어느 쪽 클래스인지 구분할 수 있도록 Tailwind에 [`tw-` 접두어](https://v3.tailwindcss.com/docs/configuration#prefix)를 둡니다. `hover:`처럼 상태를 지정하는 부분은 접두어 앞에 놓습니다. 이 예제는 Tailwind의 전역 초기화인 Preflight도 끕니다. 접두어는 클래스 이름만 바꾸므로, 기존 Quasar의 기본 스타일을 유지하려면 전역 초기화를 별도로 꺼야 합니다.
 
 ```html
-<button class="tw-bg-primary-500 tw-text-white tw-p-4 tw-rounded-lg">
-  클릭하세요
+<button
+  type="button"
+  class="tw-rounded-lg tw-bg-primary tw-px-4 tw-py-2 tw-text-white hover:tw-bg-primary-600"
+>
+  배송지 저장
 </button>
 ```
 
-이 구성을 통해 다른 라이브러리나 프레임워크와 함께 Tailwind CSS를 사용하면서 스타일의 일관성을 유지하고 충돌을 방지할 수 있습니다.
+`src` 아래의 Vue 템플릿에 버튼을 넣고, 개발자 도구에서 `.tw-bg-primary` 규칙과 계산된 배경색 `rgb(111, 97, 192)`을 확인합니다. `:hover`를 강제로 적용하면 배경색이 `rgb(86, 77, 169)`로 바뀌어야 합니다. 규칙이 생성되려면 `content`에 포함된 파일에 완성된 클래스 이름이 있어야 합니다. 상태별로 색을 바꾼다면 `tw-bg-primary-${level}`처럼 조합하는 대신 [`tw-bg-primary-500`, `tw-bg-primary-600` 같은 완성된 이름](https://v3.tailwindcss.com/docs/content-configuration#dynamic-class-names)을 코드에 적습니다.
+
+이미 Tailwind를 쓰는 앱에 접두어를 새로 도입하면 기존 유틸리티 이름도 함께 바꿔야 합니다. 이 설정은 Quasar의 `primary` 색을 바꾸지 않으므로 `color="primary"`를 쓰는 Quasar 컴포넌트까지 같은 색을 적용하려면 [Quasar의 브랜드 색상](https://quasar.dev/style/color-palette/#brand-colors)도 맞춰야 합니다.

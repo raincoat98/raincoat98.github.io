@@ -1,69 +1,28 @@
 ---
 categories: [Vue]
-title: Quasar + TailwindCSS 함께 사용하기
+title: Quasar에 Tailwind CSS 추가하기
 series: Quasar
-description: Vue Quasar 프로젝트에 TailwindCSS를 함께 설치하고 설정하는 방법. 충돌 없이 두 프레임워크를 함께 쓰는 설정을 단계별로 안내합니다.
+description: Quasar CLI의 PostCSS 설정에 Tailwind CSS 3을 추가하고 Preflight를 꺼서 기존 기본 스타일을 유지합니다.
 created: 2024-04-10
-tags: [Vue|green, Quasar|blue, TailwindCSS|teal, 스타일링|purple]
-platform: Quasar + Vite
+tags: [Vue|green, Quasar|blue, Tailwind CSS|teal, PostCSS|purple]
+platform: Quasar CLI with Vite + Tailwind CSS 3.4.17
 readingTime: 3
 ---
 
-# Quasar + TailwindCSS 함께 사용하기
+Quasar로 만든 화면에서 여백이나 글자 크기만 유틸리티 클래스로 지정하고 싶을 때, Tailwind CSS의 기본 설정을 그대로 추가하면 제목이나 목록처럼 클래스를 붙이지 않은 요소까지 달라질 수 있습니다. Tailwind의 전역 초기화인 Preflight가 이런 요소에도 적용되기 때문입니다. 여기서는 기존 기본 스타일을 유지하고, Tailwind의 유틸리티를 필요한 요소에만 붙입니다.
 
-이 문서는 Vue Quasar 프로젝트에서 Tailwind CSS를 사용하는 방법을 안내합니다.
+## PostCSS에 Tailwind 연결하기
 
-## 1. 필수 패키지 설치
-
-Vue Quasar 프로젝트에서는 기존의 Quasar 라이브러리만 사용하여 스타일을 적용하는 것이 번거로웠습니다.
-때때로 HTML의 `<style>` 태그와 클래스를 혼용하여 코드가 복잡해지는 문제가 있었습니다.
-이로 인해 스타일링을 적용하거나 변경하기가 어려웠습니다. 따라서 Tailwind CSS를 설치하여 이러한 문제를 해결하기로 결정했습니다.
-
-## 2. Tailwind CSS 초기화
-
-먼저 npm을 사용하여 필요한 패키지를 설치합니다.
+이미 실행되는 Quasar CLI with Vite 프로젝트에서 Tailwind CSS `3.4.17`을 사용합니다. 아래는 [Tailwind CSS 3의 PostCSS 설치 방식](https://v3.tailwindcss.com/docs/installation/using-postcss)이며, Tailwind CSS 4에는 그대로 적용하지 않습니다.
 
 ```bash
-npm install -D tailwindcss postcss autoprefixer
+npm install -D tailwindcss@3.4.17 postcss@8 autoprefixer@10
 ```
 
-## 3. Tailwind CSS 구성 설정
+프로젝트 루트의 PostCSS 설정에 `tailwindcss`를 추가합니다. 기존 설정 파일이 있으면 새 파일을 만들지 말고 플러그인 목록에 추가합니다. `autoprefixer`가 이미 들어 있으면 중복 등록하지 않습니다. 아래는 별도 설정이 없을 때의 `postcss.config.cjs` 예시입니다.
 
-다음으로 Tailwind CSS를 초기화합니다.
-
-```bash
-npx tailwindcss init -p
-```
-
-## 4. Tailwind CSS 구성 설정
-
-프로젝트 루트에 `tailwind.config.js` 파일을 생성하고 다음 내용을 추가합니다.
-
-::: tip
-Tailwind CSS 구성시 파일이 생성됩니다.
-:::
-
-```javascript
-/** @type {import('tailwindcss').Config} */
+```js
 module.exports = {
-  content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx,vue}"],
-  theme: {
-    extend: {},
-  },
-  plugins: [],
-};
-```
-
-## 5. PostCSS 구성 설정
-
-프로젝트 루트에 `postcss.config.js` 파일을 생성하고 다음 내용을 추가합니다.
-
-::: tip
-Tailwind CSS 구성시 파일이 생성됩니다.
-:::
-
-```javascript
-export default {
   plugins: {
     tailwindcss: {},
     autoprefixer: {},
@@ -71,9 +30,17 @@ export default {
 };
 ```
 
-## 6. Tailwind CSS 파일 작성
+프로젝트 루트의 `tailwind.config.cjs`에서 클래스를 찾을 파일을 지정합니다. `prefix`는 Quasar와 Tailwind의 클래스 이름이 겹치는 것을 막고, `corePlugins.preflight`는 클래스 이름과 무관하게 적용되는 초기화를 끕니다.
 
-`src/css` 폴더에 `tailwind.css` 파일을 생성하고 다음 내용을 추가합니다.
+```js
+module.exports = {
+  content: ["./index.html", "./src/**/*.{vue,js,ts,jsx,tsx}"],
+  prefix: "tw-",
+  corePlugins: { preflight: false },
+};
+```
+
+`src/css/tailwind.css`를 만들고 아래 지시문을 넣습니다. Preflight를 꺼도 Tailwind 유틸리티가 사용하는 CSS 변수의 초기값은 필요하므로 `@tailwind base`는 남깁니다.
 
 ```css
 @tailwind base;
@@ -81,17 +48,20 @@ export default {
 @tailwind utilities;
 ```
 
-## 7. Quasar 설정
+이 파일을 읽도록 [`quasar.config`의 `css` 배열](https://quasar.dev/quasar-cli-vite/quasar-config-file/#css) 끝에 `tailwind.css`를 추가합니다. 예를 들어 기존 전역 스타일 파일이 `app.scss`라면 설정 객체의 해당 항목은 다음과 같습니다.
 
-`quasar.config.js` 파일에서 Quasar 앱에 Tailwind CSS를 추가합니다.
-
-```javascript
-module.exports = function (ctx) {
-  return {
-    css: ["app.scss", "tailwind.css"],
-    // 다른 설정들...
-  };
-};
+```js
+css: ["app.scss", "tailwind.css"],
 ```
 
-이제 Vue Quasar 앱에서 Tailwind CSS를 더욱 즐겁게 스타일을 적용해보아요 :)
+## 생성된 클래스와 기존 스타일 확인하기
+
+`src` 아래에서 실제로 렌더링되는 Vue 페이지의 템플릿에 다음 요소를 넣습니다.
+
+```html
+<p class="tw-rounded-lg tw-bg-sky-100 tw-p-4">배송은 내일 시작합니다.</p>
+```
+
+`npx quasar dev`로 페이지를 열면 문단에 옅은 파란색 배경과 여백이 보여야 합니다. 개발자 도구에서 문단을 선택하고 스타일 패널에 `.tw-bg-sky-100` 규칙이 표시되는지 확인합니다. 규칙이 없다면 페이지 경로가 `content`에 포함되는지, `tailwind.css`가 전역 스타일로 등록됐는지 확인합니다. 유틸리티를 붙이지 않은 기존 제목과 목록도 추가 전과 비교합니다.
+
+[Preflight를 끄면](https://v3.tailwindcss.com/docs/preflight#disabling-preflight) Tailwind가 제공하는 테두리 기본값도 사라집니다. 테두리가 필요한 요소에는 `tw-border`로 두께를 주고 `tw-border-solid`와 `tw-border-slate-300`으로 선 모양과 색을 함께 지정합니다.

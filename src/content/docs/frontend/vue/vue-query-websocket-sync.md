@@ -1,267 +1,130 @@
 ---
 categories: [Vue]
-title: Vue 실시간 동기화
-description: Vue Query 폴링에서 SSE, WebSocket으로 단계적으로 전환한 실전 경험. 각 방식의 장단점과 선택 기준, 구현 방법을 코드와 함께 정리합니다.
+title: Vue WebSocket 동기화
+description: WebSocket으로 문서 변경을 알리고 Vue Query로 최신 본문을 다시 조회합니다. 구독이 끊겼을 때의 표시와 재연결 후 갱신도 다룹니다.
 created: 2025-11-26
-tags: [Vue|green, WebSocket|blue, SSE|blue, Vue Query|green, 실시간 동기화|teal]
-platform: Vue Query
-readingTime: 10
+tags: [Vue|green, WebSocket|blue, Vue Query|green, 실시간 동기화|teal]
+platform: Vue 3
+readingTime: 6
 ---
 
-# Vue 실시간 동기화
+두 사람이 같은 문서를 보고 있을 때 한 사람이 저장해도 다른 사람의 화면에는 이전 본문이 남을 수 있습니다. 문서를 처음 열 때 보낸 HTTP 요청은 이후 변경을 알려 주지 않기 때문입니다. 문서별 WebSocket 연결이 이미 있다면 변경 알림만 소켓으로 보내고, 본문은 Vue Query로 다시 조회합니다.
 
-협업 애플리케이션을 개발하면서 실시간 동기화 문제로 꽤 오래 고생했습니다.
-Vue Query 폴링으로 시작해서 SSE를 거쳐 최종적으로 WebSocket으로 갈아탄 과정을 정리했습니다.
+## 소켓은 변경만 알립니다
 
----
+Vue Query는 처음 문서를 불러올 때와 다시 조회할 때 같은 `GET` 요청을 사용합니다. WebSocket에서 변경을 알리면 [`invalidateQueries`](https://tanstack.com/query/v5/docs/framework/vue/guides/query-invalidation)로 해당 문서의 쿼리를 무효화합니다. 무효화는 캐시를 지우지 않습니다. 캐시를 오래된 것으로 표시하고 현재 화면에서 쓰는 쿼리를 다시 실행합니다.
 
-## 처음엔 Vue Query 폴링으로 시작했습니다
+이 방식은 변경 알림에 본문이나 수정 순서를 담지 않아도 됩니다. 읽기 응답을 화면에 표시할 기준으로 삼는 대신, 알림이 올 때마다 다시 읽는 비용이 생깁니다. 변경이 드물고 몇 초 늦게 보여도 된다면 [Vue Query 폴링](https://tanstack.com/query/v5/docs/framework/vue/guides/polling)만으로도 충분합니다. 별도 연결이 없고 서버에서 변경을 알려 주기만 하면 된다면, 저장은 HTTP로 두고 알림에 [SSE](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events)를 쓰는 방법도 있습니다.
 
-초기 구현은 단순했습니다. Vue Query의 `refetchInterval`로 5초마다 서버에서 데이터를 가져오는 방식이었습니다.
+## 서버가 지켜야 할 약속
 
-```javascript
-const { data } = useQuery({
-  queryKey: ["documents", documentId],
-  queryFn: fetchDocument,
-  refetchInterval: 5000,
-  refetchOnWindowFocus: true,
-});
-```
+예제는 저장된 문서를 보여 주는 읽기 화면입니다. 편집 충돌 처리와 서버 구현은 다루지 않습니다. 앱과 같은 출처에 다음 HTTP API와 WebSocket 경로가 있다고 가정합니다.
 
-개발 환경에서는 별 문제가 없었습니다. 그런데 실제 운영에 들어가면서 문제가 드러났습니다.
+1. `GET /api/documents/:id`는 저장된 본문을 `{ "content": "문서 본문" }` 형태로 반환합니다.
+2. `PATCH /api/documents/:id`는 같은 형태의 요청 본문을 저장합니다. 저장에 성공하면 `204`를 반환하고, 해당 문서를 구독한 소켓에 `{"type":"document_updated"}`를 보냅니다. 알림 이후의 `GET`에서 저장 결과를 읽을 수 있어야 합니다.
+3. WebSocket `/api/documents/:id/events`는 읽기 권한을 확인하고 해당 문서의 구독을 등록한 뒤, 첫 메시지로 `{"type":"ready"}`를 보냅니다. 메시지는 JSON 텍스트로 보내며, 연결이 끊긴 사이의 알림을 다시 보내지는 않습니다.
 
-**다른 사람이 수정한 내용이 내 화면에 즉시 반영되지 않았습니다.**
+`ready`는 서버가 구독을 등록했다는 신호입니다. 초기 조회와 구독 등록 사이에 변경이 있었을 수 있으므로 첫 연결에서도 `ready`를 받으면 다시 읽습니다. 재연결에서도 같은 방법으로 놓친 변경을 최신 본문 한 번으로 따라잡습니다.
 
-원인은 브라우저의 성능 최적화 메커니즘이었습니다. 사용자가 다른 탭을 보거나 화면을 최소화하면 백그라운드에서 HTTP 요청을 보내지 않습니다. 협업 환경에서는 치명적인 동작이었습니다. 5초 간격 폴링만으로는 실시간 협업이 불가능했습니다.
+## 문서 쿼리만 갱신하기
 
----
-
-## SSE로 바꿨더니 서버가 힘들어했습니다
-
-실시간성을 높이기 위해 SSE(Server-Sent Events)를 도입했습니다. 서버에서 클라이언트로 변경사항을 푸시하는 방식입니다.
-
-```javascript
-onMounted(() => {
-  const eventSource = new EventSource(
-    `/api/documents/${documentId.value}/stream`
-  );
-
-  eventSource.onmessage = (event) => {
-    const newData = JSON.parse(event.data);
-    queryClient.setQueryData(["documents", documentId.value], newData);
-  };
-
-  onUnmounted(() => {
-    eventSource.close();
-  });
-});
-```
-
-다른 사용자의 변경사항이 거의 즉시 반영되기 시작했습니다. 일단은 만족스러웠습니다.
-
-그런데 동시 접속자가 늘어나면서 새로운 문제가 생겼습니다.
-
-```
-동시 접속자 100명 × 5초마다 업데이트 = 서버에서 초당 20번 브로드캐스트
-```
-
-SSE는 각 클라이언트마다 HTTP 연결을 열어두고, 서버가 주기적으로 모든 연결에 데이터를 밀어넣어야 합니다. 사용자가 늘어날수록 서버 부하가 기하급수적으로 증가했고, 응답 시간이 눈에 띄게 느려졌습니다.
-
-SSE의 한계가 명확했습니다.
-
-- 서버 → 클라이언트 **단방향 통신**만 가능
-- 클라이언트마다 **별도 HTTP 연결 유지** 필요
-- 변경사항이 없어도 **주기적으로 전송** 필요
-
----
-
-## 결국 WebSocket으로 갔습니다
-
-근본적인 해결을 위해 WebSocket으로 전환했습니다. WebSocket을 선택한 이유는 명확했습니다.
-
-- **양방향 통신**: 클라이언트와 서버가 서로 자유롭게 메시지를 주고받을 수 있습니다
-- **단일 TCP 연결**: 연결 수립 후 오버헤드 없이 실시간 통신이 유지됩니다
-- **이벤트 기반**: 변경사항이 있을 때만 메시지를 전송합니다
-
-### WebSocket 연결 composable
-
-```javascript
-// composables/useWebSocket.js
-import { ref, onMounted, onUnmounted } from "vue";
-import { useQueryClient } from "@tanstack/vue-query";
-
-export const useWebSocket = (documentId) => {
-  const ws = ref(null);
-  const queryClient = useQueryClient();
-  const isConnected = ref(false);
-
-  onMounted(() => {
-    ws.value = new WebSocket(
-      `wss://api.example.com/documents/${documentId.value}`
-    );
-
-    ws.value.onopen = () => {
-      isConnected.value = true;
-    };
-
-    ws.value.onmessage = (event) => {
-      const message = JSON.parse(event.data);
-
-      switch (message.type) {
-        case "document_update":
-          // Vue Query 캐시를 직접 업데이트
-          queryClient.setQueryData(
-            ["documents", documentId.value],
-            message.data
-          );
-          break;
-        case "user_joined":
-          console.log(`${message.username}님이 입장했습니다`);
-          break;
-        case "user_left":
-          console.log(`${message.username}님이 퇴장했습니다`);
-          break;
-      }
-    };
-
-    ws.value.onerror = (error) => {
-      console.error("WebSocket 에러:", error);
-    };
-
-    ws.value.onclose = () => {
-      isConnected.value = false;
-    };
-  });
-
-  onUnmounted(() => {
-    if (ws.value?.readyState === WebSocket.OPEN) {
-      ws.value.close();
-    }
-  });
-
-  const sendMessage = (type, data) => {
-    if (ws.value?.readyState === WebSocket.OPEN) {
-      ws.value.send(JSON.stringify({ type, data }));
-    }
-  };
-
-  return { isConnected, sendMessage };
-};
-```
-
-### 컴포넌트에서 사용
+Vue 3.3 이상과 [`@tanstack/vue-query` 5](https://tanstack.com/query/v5/docs/framework/vue/installation)를 사용합니다. 앱을 마운트하기 전에 패키지에서 `VueQueryPlugin`을 가져와 `app.use(VueQueryPlugin)`으로 등록합니다. `DocumentView.vue`는 한 인스턴스에서 문서 하나를 봅니다. 부모에서 `<DocumentView :key="documentId" :document-id="documentId" />`처럼 키를 주면 문서가 바뀔 때 기존 연결을 닫고 새 문서를 구독합니다.
 
 ```vue
-<!-- components/DocumentEditor.vue -->
 <script setup>
-import { ref } from "vue";
-import { useQuery } from "@tanstack/vue-query";
-import { useWebSocket } from "../composables/useWebSocket";
+import { onMounted, onUnmounted, ref } from "vue";
+import { useQuery, useQueryClient } from "@tanstack/vue-query";
 
-const props = defineProps({ documentId: String });
-
-const content = ref("");
-const { isConnected, sendMessage } = useWebSocket(props.documentId);
-
-// 초기 데이터는 Vue Query로 로드
-const { data: document } = useQuery({
-  queryKey: ["documents", props.documentId],
-  queryFn: () => fetchDocument(props.documentId),
+const props = defineProps({
+  documentId: { type: String, required: true },
 });
 
-// 사용자가 내용을 수정하면 WebSocket으로 전송
-const handleChange = (newContent) => {
-  content.value = newContent;
-  if (isConnected.value) {
-    sendMessage("content_change", {
-      documentId: props.documentId,
-      content: newContent,
-      timestamp: Date.now(),
-    });
-  }
-};
+const queryKey = ["documents", props.documentId];
+const target = { queryKey, exact: true };
+const path = `/api/documents/${encodeURIComponent(props.documentId)}`;
+const queryClient = useQueryClient();
+const { data: snapshot, isFetching, error } = useQuery({
+  queryKey,
+  queryFn: async ({ signal }) => {
+    const response = await fetch(path, { signal, cache: "no-store" });
+    if (!response.ok) {
+      throw new Error(`문서를 불러오지 못했습니다 (${response.status}).`);
+    }
+    return response.json();
+  },
+});
+
+const connection = ref("connecting");
+let socket;
+
+async function refreshDocument() {
+  await queryClient.cancelQueries(target);
+  await queryClient.invalidateQueries(target);
+}
+
+function connect() {
+  if (socket) return;
+  connection.value = "connecting";
+
+  const current = new WebSocket(`${path}/events`);
+  socket = current;
+
+  current.onmessage = ({ data }) => {
+    if (typeof data !== "string") return;
+
+    let message;
+    try {
+      message = JSON.parse(data);
+    } catch {
+      return;
+    }
+
+    if (message?.type === "ready") {
+      connection.value = "ready";
+    } else if (message?.type !== "document_updated") {
+      return;
+    }
+    void refreshDocument();
+  };
+
+  current.onclose = () => {
+    socket = undefined;
+    connection.value = "closed";
+  };
+}
+
+onMounted(connect);
+onUnmounted(() => {
+  if (!socket) return;
+  socket.onmessage = null;
+  socket.onclose = null;
+  socket.close();
+});
 </script>
 
 <template>
-  <div>
-    <div class="status">
-      {{ isConnected ? "🟢 연결됨" : "🔴 연결 끊김" }}
-    </div>
-    <textarea
-      v-model="content"
-      @input="handleChange(content)"
-      placeholder="문서를 작성하세요..."
-    />
+  <div v-if="connection === 'closed'">
+    <p role="status">변경 알림이 끊겼습니다. 본문이 최신이 아닐 수 있습니다.</p>
+    <button type="button" @click="connect">다시 연결</button>
   </div>
+  <p v-else-if="connection === 'connecting'">변경 알림에 연결하는 중입니다.</p>
+  <p v-if="isFetching">서버에서 본문을 확인하는 중입니다.</p>
+  <p v-if="error" role="alert">{{ error.message }}</p>
+  <pre v-if="snapshot">{{ snapshot.content }}</pre>
 </template>
 ```
 
-### 서버 측 구현 (Node.js)
+알림보다 먼저 시작한 `GET`에는 이전 본문이 담길 수 있습니다. 캐시가 비어 있어 첫 요청이 진행 중인 경우까지 처리하려고, 알림을 받으면 해당 요청을 먼저 취소하고 다시 조회합니다. `fetch`에 Vue Query의 [`signal`](https://tanstack.com/query/v5/docs/framework/vue/guides/query-cancellation)을 전달하므로 진행 중인 요청도 중단할 수 있습니다. `exact: true`는 `["documents", id, "revisions"]`처럼 같은 문서의 변경 이력을 담은 쿼리까지 무효화되는 일을 막습니다.
 
-```javascript
-// server.js
-const WebSocket = require("ws");
-const wss = new WebSocket.Server({ port: 8080 });
+[Vue의 생명주기 훅](https://vuejs.org/api/composition-api-lifecycle.html#onunmounted)에서 소켓을 정리합니다. [`close()`](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/close)는 연결을 시도하는 중에도 호출할 수 있습니다. 연결이 끊긴 동안에는 마지막으로 읽은 본문을 표시할 수 있지만 최신이라고 볼 수는 없습니다.
 
-// 문서별로 연결된 클라이언트 관리
-const documentClients = new Map();
+[Vue Query의 기본 설정](https://tanstack.com/query/v5/docs/framework/vue/guides/important-defaults)은 탭 복귀나 네트워크 복구 시 오래된 쿼리를 다시 조회할 수 있지만, WebSocket 연결은 복구하지 않습니다. 이 예제는 버튼으로 재연결합니다. 재연결 후 `ready`를 받아도 `GET`이 성공해야 새 본문을 표시할 수 있습니다.
 
-wss.on("connection", (ws, req) => {
-  const documentId = extractDocumentId(req.url);
+## 두 화면에서 확인하기
 
-  if (!documentClients.has(documentId)) {
-    documentClients.set(documentId, new Set());
-  }
-  documentClients.get(documentId).add(ws);
+1. 같은 문서를 두 탭에서 열어 두 번째 탭의 `GET`과 소켓의 `ready` 메시지를 확인합니다.
+2. 첫 번째 탭에서 서버의 `PATCH` API로 본문을 바꿉니다. 두 번째 탭에서는 `document_updated`를 받은 뒤, 새로고침 없이 `GET` 요청이 나가고 본문이 바뀌어야 합니다.
+3. 두 번째 탭의 소켓만 서버에서 닫은 다음 첫 번째 탭에서 문서를 다시 저장합니다. 두 번째 탭에서 `다시 연결`을 누르면, 새 변경 알림이 없어도 `ready` 이후 읽은 본문이 바뀌어야 합니다.
+4. 문서 화면을 떠나거나 문서 ID를 바꿉니다. 이전 소켓이 닫히고, 이전 문서를 수정해도 그 소켓에서 메시지를 받지 않아야 합니다.
 
-  ws.on("message", (message) => {
-    const data = JSON.parse(message);
-
-    if (data.type === "content_change") {
-      // 같은 문서를 보고 있는 다른 클라이언트에게만 브로드캐스트
-      const clients = documentClients.get(documentId);
-      clients.forEach((client) => {
-        if (client !== ws && client.readyState === WebSocket.OPEN) {
-          client.send(JSON.stringify({ type: "document_update", data: data.data }));
-        }
-      });
-    }
-  });
-
-  ws.on("close", () => {
-    const clients = documentClients.get(documentId);
-    if (clients) {
-      clients.delete(ws);
-      if (clients.size === 0) documentClients.delete(documentId);
-    }
-  });
-});
-```
-
----
-
-## 세 가지 방식 비교
-
-| 항목 | Vue Query 폴링 | SSE | WebSocket |
-|------|---------------|-----|-----------|
-| 통신 방향 | 단방향 (클→서버) | 단방향 (서버→클) | 양방향 |
-| 실시간성 | 낮음 (5초 간격) | 중간 | 높음 (즉시) |
-| 서버 부하 | 낮음 | 접속자 증가 시 높아짐 | 낮음 |
-| 구현 난이도 | 쉬움 | 중간 | 중간 |
-| 적합한 상황 | 실시간성 불필요 | 단방향 알림 | 협업, 채팅, 실시간 편집 |
-
----
-
-## 이 과정에서 배운 것
-
-**Vue Query는 여전히 유용합니다.** 초기 데이터 로드, 캐싱, 낙관적 업데이트는 Vue Query가 훨씬 편합니다. WebSocket으로 받은 데이터를 `queryClient.setQueryData()`로 캐시에 반영하면 두 가지를 함께 쓸 수 있습니다. 대체가 아니라 보완입니다.
-
-**SSE는 단방향 알림에 적합합니다.** 공지 알림, 진행 상태 표시처럼 서버에서 클라이언트로만 정보를 보내면 되는 경우라면 SSE가 WebSocket보다 구현이 단순합니다. 협업처럼 양방향 통신이 필요한 경우에는 맞지 않습니다.
-
-**확장성은 처음부터 고려해야 합니다.** SSE로 전환할 때 동시 접속자가 늘어날 경우를 충분히 고려하지 못했습니다. 처음부터 WebSocket으로 갔더라면 전환 비용을 아낄 수 있었을 것입니다.
-
----
-
-## 한 줄 정리
-
-> Vue Query는 초기 로드와 캐싱, 실시간 동기화는 WebSocket. 둘은 대체가 아니라 역할 분담입니다.
+저장이 잦으면 진행 중인 `GET`이 거듭 취소되어 새 본문 표시가 늦어질 수 있습니다. 그런 화면에서는 알림을 짧은 간격으로 모아 한 번만 조회하는 방식부터 검토합니다. 알림으로 캐시를 직접 갱신하려면 서버가 발급한 버전으로 오래된 응답을 가려내고, 중간 버전이 누락됐을 때는 전체 본문을 다시 읽어야 합니다.
