@@ -1,114 +1,105 @@
 ---
 categories: [Vue]
-title: Vue Composition API 코드 컨벤션 가이드
-description: Vue.js Composition API 기반 코드 컨벤션 완전 가이드. 파일 구조, 변수 네이밍, props/emits 작성 규칙, script setup 패턴을 정리합니다.
+title: Vue Composition API로 컴포넌트 로직 정리하기
+description: Vue 3에서 할 일 목록을 만들며 상태와 계산값을 구분하고, 반복되는 검색 로직을 composable로 분리합니다.
 created: 2024-04-12
-tags: [Vue|green, 코드 컨벤션|purple, Composition API|green, 코드 스타일|purple]
+tags: [Vue|green, Composition API|green, Composable|purple]
 platform: Vue 3
 readingTime: 4
 ---
 
-# Vue Composition API 코드 컨벤션 가이드
+할 일 목록에 검색 기능을 붙이면 원본 목록, 검색어, 검색 결과가 생깁니다. 검색 결과까지 별도 상태에 저장하면 검색어가 바뀔 때뿐 아니라 할 일을 추가하거나 삭제할 때도 결과를 갱신해야 합니다. 한 곳에서 갱신을 빠뜨리면 화면에 이전 목록이 남을 수 있습니다.
 
-## **개요**
+이 예제에서는 원본과 사용자 입력만 상태로 저장합니다. 화면에 보이는 목록은 그 상태에서 계산하고, 같은 검색 동작이 다른 화면에도 필요해질 때만 별도 함수로 분리합니다.
 
-이 문서는 Vue.js 프로젝트에서 일관된 코드 작성을 위한 컨벤션을 제공합니다. 아래의 가이드라인을 따름으로써 효율적이고 유지보수가 용이한 코드를 작성할 수 있습니다. 개발자가 일관된 코드 스타일을 유지하면 코드의 가독성과 협업의 효율성을 크게 향상시킬 수 있습니다.
+## 한 기능에 필요한 코드를 가까이 둡니다
 
-## **코드 예제**
+[Composition API](https://vuejs.org/guide/extras/composition-api-faq.html)는 `ref()` 같은 함수를 조합해 Vue 컴포넌트를 작성하는 방식입니다. Options API에서는 데이터, 계산값, 메서드를 각각 `data`, `computed`, `methods`에 둡니다. Composition API에서는 검색어와 검색 결과를 서로 가까이 둘 수 있고, 목록을 추가하는 동작은 입력 상태 옆에 둘 수 있습니다. 어느 선언이 앞에 와야 한다는 규칙보다, 한 동작을 바꿀 때 함께 읽어야 하는 코드가 어디에 있는지를 기준으로 배치합니다.
 
-```jsx
+## 검색 결과는 저장하지 않고 계산합니다
+
+Vue 3 프로젝트의 `App.vue`에서 실행할 수 있는 예제입니다. `todos`는 원본 목록이고, `query`와 `newTitle`은 각각 검색어와 새 할 일의 제목입니다. `visibleTodos`는 원본 목록과 검색어에 따라 결정되므로 `computed()`로 선언합니다.
+
+```vue
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue';
+import { computed, ref } from 'vue'
 
-const inputText = ref('');
-const todos = ref([]);
+const todos = ref([
+  { id: 1, title: 'Vue 문서 읽기' },
+  { id: 2, title: '컴포넌트 분리하기' },
+])
+let nextId = 3
 
-const filteredTodos = computed(() =>
-  todos.value.filter(todo => todo.text.includes(inputText.value))
-);
+const query = ref('')
+const visibleTodos = computed(() => {
+  const keyword = query.value.trim().toLowerCase()
+  return todos.value.filter((todo) => todo.title.toLowerCase().includes(keyword))
+})
 
-onMounted(() => {
-  console.log('Component is mounted.');
-});
+const newTitle = ref('')
 
-const addTodo = () => {
-  if (inputText.value.trim()) {
-    todos.value.push({ id: Date.now(), text: inputText.value });
-    inputText.value = '';
-  }
-};
+function addTodo() {
+  const title = newTitle.value.trim()
+  if (!title) return
 
-watch(inputText, (newValue) => {
-  console.log(`Input value changed to: ${newValue}`);
-});
+  todos.value.push({ id: nextId++, title })
+  newTitle.value = ''
+}
 </script>
 
 <template>
-  <div>
-    <h1>{{ title }}</h1>
-    <input v-model="inputText" placeholder="Type here">
-    <button @click="addTodo">Add Todo</button>
-    <ul>
-      <li v-for="todo in filteredTodos" :key="todo.id">
-        {{ todo.text }}
-      </li>
-    </ul>
-  </div>
-</template>
+  <label>
+    할 일 검색
+    <input v-model="query" type="search">
+  </label>
 
-<style>
-/* 여기에 스타일을 추가하세요 */
-</style>
+  <form @submit.prevent="addTodo">
+    <label>
+      새 할 일
+      <input v-model="newTitle">
+    </label>
+    <button type="submit">추가</button>
+  </form>
+
+  <p>검색 결과 {{ visibleTodos.length }}개</p>
+  <ul>
+    <li v-for="todo in visibleTodos" :key="todo.id">{{ todo.title }}</li>
+  </ul>
+</template>
 ```
 
-## **컨벤션 세부사항**
+[`<script setup>`](https://vuejs.org/api/sfc-script-setup.html)의 최상위에서 선언한 값은 템플릿에서 바로 쓸 수 있습니다. 스크립트에서는 `query.value`로 읽지만, 템플릿의 `v-model="query"`에는 `.value`를 붙이지 않습니다.
 
-### **1. 컴포넌트 임포트**
+`vue`로 검색한 상태에서 `Vue 예제 만들기`를 추가하면 결과가 두 건이 됩니다. 검색어를 지우면 전체 세 건이 보입니다. [`computed()`](https://vuejs.org/guide/essentials/computed.html)는 원본 목록이나 검색어가 바뀌면 새 결과를 계산하므로 `addTodo()`에서 검색 결과를 따로 갱신할 필요가 없습니다.
 
-- **목적**: 필요한 모든 Vue 컴포넌트를 체계적으로 임포트합니다.
-- **세부사항**: 코드의 맨 위에서 모든 컴포넌트를 임포트합니다. 이렇게 함으로써 파일의 의존성을 명확히 할 수 있습니다.
+[`watch()`](https://vuejs.org/guide/essentials/watchers.html)는 상태가 바뀔 때 저장소에 쓰거나 서버에 요청을 보내는 동작에 사용합니다. 이 예제의 검색은 이미 가진 목록에서 값을 계산하는 작업이라 `watch()`가 필요하지 않습니다. 버튼을 눌렀을 때만 일어나는 동작도 `watch()`로 우회하지 않고 이벤트 처리 함수에 둡니다.
 
-### **2. 라이브러리와 유틸리티 임포트**
+## 같은 검색 동작을 다른 화면에서도 쓸 때 분리합니다
 
-- **목적**: 외부 라이브러리와 유틸리티 함수를 임포트합니다.
-- **세부사항**: Vue 외의 추가적인 라이브러리나 유틸리티는 컴포넌트 임포트 이후에 위치시킵니다.
+할 일 목록과 완료한 일 목록이 같은 검색 규칙을 쓴다면, 검색어와 결과 계산을 [composable](https://vuejs.org/guide/reusability/composables.html)로 옮길 수 있습니다. Composable은 반응형 상태와 그 상태에 관련된 동작을 재사용하는 함수입니다. 할 일 추가는 화면에 남겨 두고 검색에 필요한 원본 목록만 인자로 받습니다.
 
-### **3. 컴포넌트 옵션**
+`App.vue` 옆에 `useTodoFilter.js`를 만듭니다.
 
-- **목적**: 컴포넌트의 프롭스와 이벤트를 정의합니다.
-- **세부사항**: `defineProps`와 `defineEmits`를 사용하여 컴포넌트의 인터페이스를 명확히 합니다.
+```js
+import { computed, ref } from 'vue'
 
-### **4. 리액티브 참조 및 상태**
+export function useTodoFilter(todos) {
+  const query = ref('')
+  const visibleTodos = computed(() => {
+    const keyword = query.value.trim().toLowerCase()
+    return todos.value.filter((todo) => todo.title.toLowerCase().includes(keyword))
+  })
 
-- **목적**: 컴포넌트의 로컬 상태를 관리합니다.
-- **세부사항**: `ref`나 `reactive`를 사용하여 데이터의 반응성을 관리합니다.
+  return { query, visibleTodos }
+}
+```
 
-### **5. 컴퓨티드 프로퍼티**
+`App.vue`에서 `computed` 임포트를 빼고 `import { useTodoFilter } from './useTodoFilter.js'`를 추가합니다. 기존 `query`와 `visibleTodos` 선언은 다음 한 줄로 바꿉니다. 템플릿과 `addTodo()`는 그대로 둡니다.
 
-- **목적**: 종속된 데이터에 기반한 계산된 값을 정의합니다.
-- **세부사항**: `computed`를 사용하여 컴퓨티드 프로퍼티를 생성합니다.
+```js
+const { query, visibleTodos } = useTodoFilter(todos)
+```
 
-### **6. 라이프사이클 훅**
+`todos.value` 대신 `todos`를 전달하므로 원본 배열을 통째로 교체해도 검색 결과가 갱신됩니다. `query`는 함수 안에서 만들기 때문에 같은 목록으로 함수를 두 번 호출해도 두 검색어는 서로 영향을 주지 않습니다.
 
-- **목적**: 컴포넌트의 라이프사이클을 관리합니다.
-- **세부사항**: `onMounted`, `onUpdated` 등을 사용하여 컴포넌트의 라이프사이클 이벤트를 처리합니다.
-
-### **7. 메소드**
-
-- **목적**: 컴포넌트의 함수적 동작을 정의합니다.
-- **세부사항**: 컴포넌트 내에서 사용되는 메소드를 명확하게 작성합니다.
-
-### **8. 워처**
-
-- **목적**: 데이터의 변화를 감시합니다.
-- **세부사항**: `watch`나 `watchEffect`를 사용하여 데이터의 변화를 감시하고, 이에 대응하는 동작을 정의합니다.
-
-### **9. 지역 컴포넌트**
-
-- **목적**: 특정 컴포넌트 내에서만 사용되는 지역 컴포넌트를 정의합니다.
-- **세부사항**: 전역 범위가 아닌 특정 컴포넌트 내에서만 사용되는 컴포넌트를 정의합니다.
-
-### **10. 스타일 임포트**
-
-- **목적**: 컴포넌트의 스타일을 정의합니다.
-- **세부사항**: 필요한 CSS 또는 SCSS 파일을 임포트합니다. 스타일 임포트는 코드의 마지막 부분에 위치합니다.
+검색을 한 화면에서만 쓴다면 컴포넌트 안에 두는 편이 읽기 쉽습니다. 두 화면에서 같은 검색 규칙을 관리해야 할 때 분리하면, 규칙을 바꿀 곳은 한 파일로 줄고 화면마다 원본 목록과 입력 상태는 독립적으로 유지할 수 있습니다.
