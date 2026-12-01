@@ -1,6 +1,6 @@
 ---
 categories: [Vue]
-title: Vue Composition API로 컴포넌트 로직 정리하기
+title: Vue Composition API 사용법
 description: Vue 3에서 할 일 목록을 만들며 상태와 계산값을 구분하고, 반복되는 검색 로직을 composable로 분리합니다.
 created: 2024-04-12
 tags: [Vue|green, Composition API|green, Composable|purple]
