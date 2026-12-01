@@ -1,5 +1,5 @@
 ---
-categories: [Express]
+categories: [백엔드]
 title: Express 시작하기
 description: Express 5로 메모를 조회하고 등록하는 JSON API를 만듭니다.
 created: 2026-11-30
@@ -71,4 +71,4 @@ curl -i http://127.0.0.1:3000/notes
 
 서버를 처음 켰다면 첫 목록은 `[]`입니다. 두 번째 요청은 `201`과 `{"id":1,"title":"첫 메모"}`를 반환하고, 빈 제목은 `400`으로 거절합니다. 마지막 목록에는 성공한 메모 한 건만 있어야 합니다.
 
-이 예제는 서버를 재시작하면 메모가 사라집니다. 저장소를 연결하거나 여러 기능을 추가할 때는 [Express Router](https://expressjs.com/en/5x/guide/routing/)로 관련 경로를 모으고, 저장 로직은 요청 처리 함수에서 분리할 수 있습니다. 그 역할 구분을 프레임워크의 구조에 맞춰 시작하려면 [NestJS 시작하기](/backend/nestjs/nestjs-getting-started/)에서 같은 메모 API를 확인할 수 있습니다.
+이 예제는 서버를 재시작하면 메모리가 초기화되어 메모가 사라집니다. 여러 기능을 추가할 때는 [Express Router](https://expressjs.com/en/5x/guide/routing/)로 관련 경로를 모으고, 저장 로직은 요청 처리 함수에서 분리할 수 있습니다. [NestJS 핵심 정리](/backend/nestjs/nestjs-getting-started/)에서는 같은 메모 API를 컨트롤러, 서비스, 모듈로 나누는 방법을 설명합니다.

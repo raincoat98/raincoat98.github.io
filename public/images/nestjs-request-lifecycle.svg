@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 474" width="420" height="474" role="img" aria-labelledby="title description">
+  <title id="title">NestJS의 HTTP 요청과 응답 순서</title>
+  <desc id="description">요청은 미들웨어, 가드, 인터셉터의 요청 단계, 파이프, 컨트롤러 순으로 진행합니다. 컨트롤러는 필요하면 서비스를 호출합니다. 성공하면 인터셉터의 응답 단계를 거칩니다. 처리되지 않은 예외는 예외 필터에서 응답으로 바뀝니다.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0l8 4-8 4z" fill="#a5b4fc"/></marker>
+    <marker id="error-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0l8 4-8 4z" fill="#f9a8d4"/></marker>
+  </defs>
+  <rect width="420" height="474" rx="14" fill="#111827"/>
+  <rect x="30" y="254" width="194" height="52" rx="5" fill="#222e54"/>
+  <g fill="none" stroke="#a5b4fc" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M48 50v21"/><path d="M48 98v21"/><path d="M48 146v21"/><path d="M48 194v21"/>
+    <path d="M48 242v20"/><path d="M48 298v31"/><path d="M48 356v50"/>
+  </g>
+  <g fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18">
+    <text x="70" y="45" font-weight="700">HTTP 요청</text>
+    <text x="70" y="93">미들웨어</text>
+    <text x="70" y="141">가드</text>
+    <text x="70" y="189">인터셉터 진입</text>
+    <text x="70" y="237">파이프</text>
+    <text x="70" y="277" font-weight="700">컨트롤러</text>
+    <text x="70" y="296" font-size="13" fill="#c7d2fe">필요하면 서비스 호출</text>
+    <text x="70" y="351">인터셉터 복귀</text>
+    <text x="70" y="428" font-weight="700">HTTP 응답</text>
+  </g>
+  <g fill="none" stroke="#f9a8d4" stroke-width="2" marker-end="url(#error-arrow)">
+    <path d="M324 247v28" stroke-dasharray="4 4"/>
+    <path d="M324 306v115H174"/>
+  </g>
+  <g fill="#fbcfe8" text-anchor="middle" font-family="system-ui,sans-serif">
+    <text x="324" y="238" font-size="14">처리되지 않은 예외</text>
+    <text x="324" y="298" font-size="17" font-weight="600">예외 필터</text>
+  </g>
+</svg>
