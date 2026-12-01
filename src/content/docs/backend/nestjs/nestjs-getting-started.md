@@ -259,19 +259,7 @@ curl -i http://localhost:3000/notes/999
 
 앞의 그림은 HTTP 요청 한 건의 순서입니다. [애플리케이션 라이프사이클](https://docs.nestjs.com/fundamentals/lifecycle-events)은 프로세스가 모듈을 초기화하고 서버를 열고 닫는 순서입니다. DB 연결을 준비하거나 백그라운드 작업을 정리할 때 이 훅을 사용합니다.
 
-```text
-모듈 의존성 해결
-  ↓ onModuleInit()
-모든 모듈 초기화 완료
-  ↓ onApplicationBootstrap()
-HTTP 요청 수신
-  ↓ 종료 시작
-onModuleDestroy()
-  ↓
-beforeApplicationShutdown()
-  ↓ 서버 연결 종료
-onApplicationShutdown()
-```
+![NestJS 앱은 초기화 단계에서 onModuleInit과 onApplicationBootstrap을 거치고, 종료 단계에서 onModuleDestroy, beforeApplicationShutdown, onApplicationShutdown 순으로 실행됩니다.](/images/nestjs-app-lifecycle.svg)
 
 `onModuleInit()`에서는 해당 모듈의 의존성이 준비된 뒤 필요한 초기화를 합니다. 모든 모듈이 준비된 뒤 요청을 받기 전에 실행할 코드는 `onApplicationBootstrap()`에 둡니다. 시작 훅에서 비동기 초기화를 기다리면 준비되기 전에 요청을 받는 일을 피할 수 있습니다.
 

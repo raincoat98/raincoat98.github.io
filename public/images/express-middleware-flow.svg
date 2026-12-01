@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 350" width="460" height="350" role="img" aria-labelledby="title desc">
+  <title id="title">Express 요청이 미들웨어와 라우터를 지나 응답되는 순서</title>
+  <desc id="desc">HTTP 요청은 로그 미들웨어, express.json(), 메모 라우터를 차례로 지납니다. 라우터에서 처리한 결과는 성공 응답, 없는 경로는 404 응답, 처리 중 오류는 오류 미들웨어의 응답으로 끝납니다.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0l8 4-8 4z" fill="#a5b4fc"/></marker>
+    <marker id="error-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0l8 4-8 4z" fill="#f9a8d4"/></marker>
+  </defs>
+  <rect width="460" height="350" rx="14" fill="#111827"/>
+  <g fill="none" stroke="#a5b4fc" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M125 36v16"/>
+    <path d="M125 76v22"/>
+    <path d="M125 128v22"/>
+    <path d="M125 180v20"/>
+  </g>
+  <g fill="#f8fafc" font-family="system-ui,sans-serif" font-size="15" text-anchor="middle">
+    <text x="125" y="30">HTTP 요청</text>
+  </g>
+  <g fill="#1f2a44" stroke="#a5b4fc" stroke-width="1.5">
+    <rect x="30" y="52" width="190" height="24" rx="5"/>
+    <rect x="30" y="104" width="190" height="24" rx="5"/>
+    <rect x="30" y="150" width="190" height="30" rx="5"/>
+  </g>
+  <g fill="#f8fafc" font-family="system-ui,sans-serif" font-size="15" text-anchor="middle">
+    <text x="125" y="70">로그 미들웨어</text>
+    <text x="125" y="122">express.json()</text>
+    <text x="125" y="170">/notes 라우터</text>
+  </g>
+  <g fill="#c7d2fe" font-family="system-ui,sans-serif" font-size="11" text-anchor="middle">
+    <text x="125" y="142">JSON을 req.body에 넣음</text>
+    <text x="125" y="185" opacity="0"> </text>
+  </g>
+  <g fill="#1f2a44" stroke="#a5b4fc" stroke-width="1.5">
+    <rect x="30" y="236" width="126" height="54" rx="6"/>
+    <rect x="167" y="236" width="126" height="54" rx="6"/>
+    <rect x="304" y="236" width="126" height="54" rx="6" stroke="#f9a8d4"/>
+  </g>
+  <g fill="#f8fafc" font-family="system-ui,sans-serif" font-size="14" text-anchor="middle">
+    <text x="93" y="260">성공 응답</text>
+    <text x="230" y="260">404 응답</text>
+    <text x="367" y="260" fill="#fbcfe8">오류 응답</text>
+  </g>
+  <g fill="#c7d2fe" font-family="system-ui,sans-serif" font-size="11" text-anchor="middle">
+    <text x="93" y="278">200 또는 201</text>
+    <text x="230" y="278">맞는 경로 없음</text>
+    <text x="367" y="278" fill="#f9a8d4">400 또는 500</text>
+  </g>
+  <g fill="none" stroke="#a5b4fc" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M125 200l-32 36"/>
+    <path d="M125 200l105 36"/>
+  </g>
+  <g fill="none" stroke="#f9a8d4" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#error-arrow)">
+    <path d="M125 200l242 36"/>
+  </g>
+</svg>
